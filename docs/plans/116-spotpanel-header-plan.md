@@ -31,3 +31,5 @@ First slice of #115. A map click opens SpotPanel, and its header names the place
 3. SpotPanel: click opens it with a marker, close and Escape clear it, the header shows the API's answer. Tests through the app: open, replace, close, Escape, a cancelled stale request, no place, lookup unavailable.
 
 ## Deviations and findings
+
+- **Validation:** Fastify's schema lets `Infinity` and numbers too big for a double (`1e400`) through, range checks included, so the route rejects non-finite values itself.
