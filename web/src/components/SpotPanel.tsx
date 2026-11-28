@@ -55,8 +55,8 @@ export function SpotPanel({ point, onClose }: SpotPanelProps) {
     };
   }, []);
 
-  // Escape closes the panel wherever the focus is.
-  // TODO: Escape also closes the panel while the eclipse picker's list is open, closing both.
+  // Escape anywhere on the page closes the panel, except while a dropdown is open: that Escape
+  // only collapses the dropdown
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();

@@ -1,7 +1,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { AttributionControl, MapLibreMap, ScaleControl } from "maplibre-gl";
 import polygonClipping from "polygon-clipping";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Advisories } from "../../../src/api/advisories.js";
 import type { Airports } from "../../../src/api/airports.js";
 import type { Bbox, Isolines } from "../../../src/api/eclipses.js";
@@ -11,7 +11,7 @@ import {
   advisoriesSource,
   hatchImageId,
 } from "../../../src/map/advisories.js";
-import { TRAVEL_MINZOOM } from "../../../src/map/constants.js";
+import { SELECT_DELAY_MS, TRAVEL_MINZOOM } from "../../../src/map/constants.js";
 import {
   AIRPORT_ICON_ID,
   AIRPORT_ICON_OPTIONS,
@@ -147,6 +147,14 @@ function fire(event: string, payload?: unknown) {
   act(() => listener(payload));
 }
 
+// Fakes setTimeout for this test only, so a click's wait can be skipped
+function useFakeTimeouts() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+}
+
 // Loads the style, then lets the airport icon finish loading
 async function loadStyle() {
   fire("load");
@@ -226,20 +234,57 @@ describe("EclipseMap", () => {
     expect(props.mapStatus.get().cursor).toBeNull();
   });
 
-  it("selects the wrapped point the user clicks", () => {
+  it("selects the wrapped point the user clicks once no second click follows", () => {
+    useFakeTimeouts();
     const props = mapProps(null);
     render(<EclipseMap {...props} />);
     const wrapped = { lng: -6.35, lat: 36.78 };
     fire("click", { lngLat: { wrap: () => wrapped } });
-    expect(props.onSelect).toHaveBeenCalledWith(wrapped);
+    vi.advanceTimersByTime(SELECT_DELAY_MS - 1);
+    expect(props.onSelect).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(props.onSelect).toHaveBeenCalledExactlyOnceWith(wrapped);
+  });
+
+  it("selects nothing on a double-click, which zooms instead", () => {
+    useFakeTimeouts();
+    const props = mapProps(null);
+    render(<EclipseMap {...props} />);
+    fire("click", { lngLat: { wrap: () => ({ lng: 1, lat: 2 }) } });
+    fire("click", { lngLat: { wrap: () => ({ lng: 1, lat: 2 }) } });
+    fire("dblclick");
+    vi.advanceTimersByTime(SELECT_DELAY_MS);
+    expect(props.onSelect).not.toHaveBeenCalled();
+  });
+
+  it("selects only the last of two clicks too far apart for a double-click", () => {
+    useFakeTimeouts();
+    const props = mapProps(null);
+    render(<EclipseMap {...props} />);
+    fire("click", { lngLat: { wrap: () => ({ lng: 1, lat: 2 }) } });
+    fire("click", { lngLat: { wrap: () => ({ lng: 3, lat: 4 }) } });
+    vi.advanceTimersByTime(SELECT_DELAY_MS);
+    expect(props.onSelect).toHaveBeenCalledExactlyOnceWith({ lng: 3, lat: 4 });
+  });
+
+  it("selects nothing when the map goes away before the click's wait is over", () => {
+    useFakeTimeouts();
+    const props = mapProps(null);
+    const { unmount } = render(<EclipseMap {...props} />);
+    fire("click", { lngLat: { wrap: () => ({ lng: 1, lat: 2 }) } });
+    unmount();
+    vi.advanceTimersByTime(SELECT_DELAY_MS);
+    expect(props.onSelect).not.toHaveBeenCalled();
   });
 
   it("selects through the latest onSelect after a rerender", () => {
+    useFakeTimeouts();
     const props = mapProps(null);
     const { rerender } = render(<EclipseMap {...props} />);
     const onSelect = vi.fn();
     rerender(<EclipseMap {...props} onSelect={onSelect} />);
     fire("click", { lngLat: { wrap: () => ({ lng: 1, lat: 2 }) } });
+    vi.advanceTimersByTime(SELECT_DELAY_MS);
     expect(onSelect).toHaveBeenCalledWith({ lng: 1, lat: 2 });
     expect(props.onSelect).not.toHaveBeenCalled();
   });

@@ -31,7 +31,7 @@ import {
   airportsSource,
   loadAirportIcon,
 } from "./airports.js";
-import { TRAVEL_MINZOOM } from "./constants.js";
+import { SELECT_DELAY_MS, TRAVEL_MINZOOM } from "./constants.js";
 import {
   DURATION_BANDS_LAYERS,
   DURATION_BANDS_SOURCE_ID,
@@ -153,9 +153,16 @@ export function EclipseMap({
     // Wrapped, so panning past the antimeridian still reads -180 to 180
     map.on("mousemove", (event) => mapStatus.set({ cursor: event.lngLat.wrap() }));
     map.on("mouseout", () => mapStatus.set({ cursor: null }));
-    // On the map itself, not a layer, so nothing drawn on it blocks a click (DESIGN.md A2).
+    // On the map itself, not a layer, so nothing drawn on it blocks a click (DESIGN.md A2). A click
+    // selects its point only once no second click follows, so a double-click zooms instead.
     // TODO: a click in space, off the globe, selects the point on the horizon, as the cursor reads.
-    map.on("click", (event) => select(event.lngLat.wrap()));
+    let pendingSelect: ReturnType<typeof setTimeout> | undefined;
+    map.on("click", (event) => {
+      const point = event.lngLat.wrap();
+      clearTimeout(pendingSelect);
+      pendingSelect = setTimeout(() => select(point), SELECT_DELAY_MS);
+    });
+    map.on("dblclick", () => clearTimeout(pendingSelect));
     map.on("zoom", onZoom);
 
     // MapLibre's own control, so the credits follow the style and sources. Mounted by hand
@@ -169,6 +176,7 @@ export function EclipseMap({
 
     return () => {
       removed = true;
+      clearTimeout(pendingSelect);
       attribution.onRemove();
       map.remove();
       setMap(null);
