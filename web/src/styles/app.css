@@ -255,6 +255,70 @@ body {
   border-top: var(--path-limit-width) solid var(--color-path-limit);
 }
 
+/* The selected point's data, over the map's top-right corner, scrolling when taller than it */
+.spot-panel {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  width: min(var(--spot-panel-width), calc(100% - 2 * var(--space-4)));
+  max-height: calc(100% - 2 * var(--space-4));
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+/* The place on the left, the close button in the corner */
+.spot-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.spot-header p {
+  margin: 0;
+}
+
+.spot-name {
+  margin: var(--space-1) 0;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: normal;
+}
+
+.spot-region,
+.spot-coordinates {
+  color: var(--color-text-muted);
+}
+
+.spot-close {
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  border: var(--border-width) solid var(--color-control-border);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+.spot-note,
+.spot-source {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.spot-source a {
+  color: inherit;
+}
+
+.spot-source a:hover {
+  color: var(--color-text);
+}
+
 .status-bar {
   display: flex;
   flex-wrap: wrap;

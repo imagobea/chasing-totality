@@ -4,6 +4,7 @@ import { fetchAirports, type Airports } from "./api/airports.js";
 import { type Eclipse, fetchEclipses, fetchIsolines, type Isolines } from "./api/eclipses.js";
 import { AppHeader } from "./components/AppHeader.js";
 import { LayersPanel } from "./components/LayersPanel.js";
+import { SpotPanel } from "./components/SpotPanel.js";
 import { StatusBar } from "./components/StatusBar.js";
 import { EclipseMap } from "./map/EclipseMap.js";
 import { createMapStatusStore } from "./map/mapStatus.js";
@@ -21,7 +22,7 @@ export function App() {
   const [airports, setAirports] = useState<Airports | null>(null);
   // Every place's travel advisory, null until they arrive or when they can't be fetched
   const [advisories, setAdvisories] = useState<Advisories | null>(null);
-  // The point clicked on the map, null until one is
+  // The point clicked on the map, null until one is or once the panel closes
   const [spot, setSpot] = useState<Coordinates | null>(null);
   // The cursor and zoom the map reports, one store for the app's lifetime
   const [mapStatus] = useState(createMapStatusStore);
@@ -132,6 +133,10 @@ export function App() {
           attributionRef={attributionRef}
         />
         <LayersPanel airports={airports} advisories={advisories} showTravelLayers={!past} />
+        {/* Keyed by the point, so each click starts the panel afresh */}
+        {spot && (
+          <SpotPanel key={`${spot.lng},${spot.lat}`} point={spot} onClose={() => setSpot(null)} />
+        )}
       </main>
       <StatusBar mapStatus={mapStatus} attributionRef={attributionRef} />
     </div>

@@ -78,7 +78,14 @@ const ADVISORIES = advisories("whole", "parts", "none");
 // What the layers panel says instead of the airports and advisories for a past eclipse
 const PAST_NOTE = "Airports and travel advisories aren’t shown for past eclipses.";
 
+// What the API serves for the place at each point clicked
+const PLACES: Record<string, unknown> = {
+  "36.778,-6.352": { name: "Sanlúcar de Barrameda", address: { country: "Spain" } },
+  "36.5,-8.5": null,
+};
+
 const ISOLINES_URL = /^\/api\/eclipses\/(.+)\/isolines$/;
+const PLACE_URL = /^\/api\/place\?lat=(.+)&lon=(.+)$/;
 const AIRPORTS_URL = /^\/api\/airports\?bbox=(.+)$/;
 
 // The answer to a fetch that succeeds with the given body
@@ -96,24 +103,32 @@ function okOrNotFound(body: unknown) {
   return body === undefined ? { ok: false, status: 404 } : ok(body);
 }
 
+// The answer to /api/place for the point, as "lat,lon", with its place from PLACES
+function placeAt(point: string) {
+  return ok({ place: PLACES[point], source: { name: "OSM", url: "", licence: "ODbL" } });
+}
+
 // An answer that never comes, failing as fetch does once the request is cancelled
 function pendingUntilAborted(signal: AbortSignal) {
   return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
 }
 
-// Answers /api/eclipses with the given handler, each date's isolines, each bbox's airports and
-// the advisories with the given handlers or ISOLINES, AIRPORTS and ADVISORIES, and the health
-// check with ok. Every handler but the eclipses' also gets the request's signal.
+// Answers /api/eclipses with the given handler, each date's isolines, each bbox's airports, the
+// advisories and each point's place with the given handlers or ISOLINES, AIRPORTS, ADVISORIES and
+// PLACES, and the health check with ok. Every handler but the eclipses' also gets the request's
+// signal.
 function mockApi(
   eclipses: () => Promise<unknown>,
   {
     isolines = async (date) => okOrNotFound(ISOLINES[date]),
     airports = async (bbox) => okOrNotFound(AIRPORTS[bbox]),
     advisories = async () => ok(ADVISORIES),
+    place = async (point) => placeAt(point),
   }: {
     isolines?: (date: string, signal: AbortSignal) => Promise<unknown>;
     airports?: (bbox: string, signal: AbortSignal) => Promise<unknown>;
     advisories?: (signal: AbortSignal) => Promise<unknown>;
+    place?: (point: string, signal: AbortSignal) => Promise<unknown>;
   } = {},
 ) {
   vi.stubGlobal(
@@ -121,6 +136,8 @@ function mockApi(
     vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/eclipses") return eclipses();
       if (url === "/api/advisories") return advisories(init!.signal!);
+      const point = PLACE_URL.exec(url);
+      if (point) return place(`${point[1]},${point[2]}`, init!.signal!);
       const date = ISOLINES_URL.exec(url)?.[1];
       if (date) return isolines(date, init!.signal!);
       const bbox = AIRPORTS_URL.exec(url)?.[1];
@@ -176,6 +193,10 @@ function advisoriesSourceLine() {
 // The point the map marks
 function mapMarked() {
   return within(screen.getByRole("region", { name: "Map" })).getByLabelText("Marked").textContent;
+}
+
+function spotPanel() {
+  return screen.queryByRole("complementary", { name: "Spot" });
 }
 
 function picker() {
@@ -520,19 +541,63 @@ describe("App", () => {
     expect(screen.getByRole("complementary", { name: "Layers" })).toBeTruthy();
   });
 
-  it("marks no point until the map is clicked", () => {
+  it("opens no spot panel until the map is clicked", () => {
     mockApi(async () => eclipseList());
     render(<App />);
+    expect(spotPanel()).toBeNull();
     expect(mapMarked()).toBe("");
   });
 
-  it("marks the point clicked on the map, and the next one clicked instead", () => {
+  it("opens the spot panel for the point clicked, marked on the map", async () => {
     mockApi(async () => eclipseList());
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
     expect(mapMarked()).toBe("-6.352,36.778");
+    await waitFor(() =>
+      expect(within(spotPanel()!).getByRole("heading").textContent).toBe("Sanlúcar de Barrameda"),
+    );
+  });
+
+  it("replaces the spot with a new click, cancelling the previous lookup", async () => {
+    mockApi(async () => eclipseList(), { place: (_point, signal) => pendingUntilAborted(signal) });
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
     fireEvent.click(screen.getByRole("button", { name: "Click the sea" }));
     expect(mapMarked()).toBe("-8.5,36.5");
+    expect(signalOf("/api/place?lat=36.778&lon=-6.352")?.aborted).toBe(true);
+    expect(signalOf("/api/place?lat=36.5&lon=-8.5")?.aborted).toBe(false);
+    expect(within(spotPanel()!).getByText("36.50° N · 8.50° W")).toBeTruthy();
+  });
+
+  it("drops the previous spot's place as soon as another point is clicked", async () => {
+    mockApi(async () => eclipseList(), {
+      place: (point, signal) =>
+        point === "36.5,-8.5" ? pendingUntilAborted(signal) : Promise.resolve(placeAt(point)),
+    });
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
+    const heading = () => within(spotPanel()!).getByRole("heading").textContent;
+    await waitFor(() => expect(heading()).toBe("Sanlúcar de Barrameda"));
+    fireEvent.click(screen.getByRole("button", { name: "Click the sea" }));
+    expect(heading()).toBe("Looking up…");
+  });
+
+  it("closes the spot panel and clears the mark from its close button", async () => {
+    mockApi(async () => eclipseList());
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close spot" }));
+    expect(spotPanel()).toBeNull();
+    expect(mapMarked()).toBe("");
+  });
+
+  it("closes the spot panel and clears the mark on Escape", async () => {
+    mockApi(async () => eclipseList());
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(spotPanel()).toBeNull();
+    expect(mapMarked()).toBe("");
   });
 
   it("leaves the picker and countdown empty when the dates can't be fetched", async () => {
