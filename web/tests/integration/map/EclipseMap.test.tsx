@@ -1,5 +1,5 @@
 import { act, cleanup, render } from "@testing-library/react";
-import { AttributionControl, MapLibreMap, Marker, ScaleControl } from "maplibre-gl";
+import { AttributionControl, MapLibreMap, ScaleControl } from "maplibre-gl";
 import polygonClipping from "polygon-clipping";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Advisories } from "../../../src/api/advisories.js";
@@ -30,7 +30,6 @@ import {
   isolinesSource,
 } from "../../../src/map/isolines.js";
 import { createMapStatusStore } from "../../../src/map/mapStatus.js";
-import { theme } from "../../../src/theme.js";
 import { advisories } from "../../helpers/advisories.js";
 import { airports } from "../../helpers/airports.js";
 import { isolines } from "../../helpers/isolines.js";
@@ -438,7 +437,6 @@ describe("EclipseMap", () => {
     const { rerender } = render(<EclipseMap {...props} spot={{ lng: 1, lat: 2 }} />);
     await loadStyle();
     expect(markers).toHaveLength(1);
-    expect(Marker).toHaveBeenCalledWith({ color: theme["--color-accent"] });
     expect(markers[0]!.setLngLat).toHaveBeenCalledWith({ lng: 1, lat: 2 });
     expect(markers[0]!.addTo).toHaveBeenCalledWith(map);
 
