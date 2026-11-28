@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Advisories } from "../../src/api/advisories.js";
 import type { Airports } from "../../src/api/airports.js";
 import type { Bbox, Isolines } from "../../src/api/eclipses.js";
+import type { Coordinates } from "../../src/utils.js";
 import { StrictMode } from "react";
 import { App } from "../../src/App.js";
 import { advisories } from "../helpers/advisories.js";
@@ -10,8 +11,8 @@ import { airports } from "../helpers/airports.js";
 import { isolines } from "../helpers/isolines.js";
 
 // The map has its own tests and needs WebGL, so a stand-in shows the bbox it fits, the names of the
-// isolines it was given, which tell the eclipses apart, the IATA codes of its airports and its
-// advisories' states while they show
+// isolines it was given, which tell the eclipses apart, the IATA codes of its airports, its
+// advisories' states while they show and the point it marks, with a button per point to click
 vi.mock("../../src/map/EclipseMap.js", () => ({
   EclipseMap: ({
     bbox,
@@ -19,12 +20,16 @@ vi.mock("../../src/map/EclipseMap.js", () => ({
     airports,
     advisories,
     showAdvisories,
+    spot,
+    onSelect,
   }: {
     bbox: Bbox | null;
     isolines: Isolines | null;
     airports: Airports | null;
     advisories: Advisories | null;
     showAdvisories: boolean;
+    spot: Coordinates | null;
+    onSelect: (point: Coordinates) => void;
   }) => (
     <div role="region" aria-label="Map">
       <p aria-label="Fit">{bbox?.join(",")}</p>
@@ -35,6 +40,9 @@ vi.mock("../../src/map/EclipseMap.js", () => ({
       <p aria-label="Advisories">
         {showAdvisories && advisories?.features.map(({ properties }) => properties.state).join(",")}
       </p>
+      <p aria-label="Marked">{spot && `${spot.lng},${spot.lat}`}</p>
+      <button onClick={() => onSelect({ lng: -6.352, lat: 36.778 })}>Click Sanlúcar</button>
+      <button onClick={() => onSelect({ lng: -8.5, lat: 36.5 })}>Click the sea</button>
     </div>
   ),
 }));
@@ -163,6 +171,11 @@ function airportsSourceLine() {
 function advisoriesSourceLine() {
   const group = within(screen.getByRole("region", { name: "Travel advisories" }));
   return group.getAllByRole("paragraph")[0]?.textContent;
+}
+
+// The point the map marks
+function mapMarked() {
+  return within(screen.getByRole("region", { name: "Map" })).getByLabelText("Marked").textContent;
 }
 
 function picker() {
@@ -505,6 +518,21 @@ describe("App", () => {
     mockApi(async () => eclipseList());
     render(<App />);
     expect(screen.getByRole("complementary", { name: "Layers" })).toBeTruthy();
+  });
+
+  it("marks no point until the map is clicked", () => {
+    mockApi(async () => eclipseList());
+    render(<App />);
+    expect(mapMarked()).toBe("");
+  });
+
+  it("marks the point clicked on the map, and the next one clicked instead", () => {
+    mockApi(async () => eclipseList());
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
+    expect(mapMarked()).toBe("-6.352,36.778");
+    fireEvent.click(screen.getByRole("button", { name: "Click the sea" }));
+    expect(mapMarked()).toBe("-8.5,36.5");
   });
 
   it("leaves the picker and countdown empty when the dates can't be fetched", async () => {

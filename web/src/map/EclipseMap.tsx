@@ -1,10 +1,11 @@
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   AttributionControl,
   type GeoJSONSource,
   type GeoJSONSourceSpecification,
   type LayerSpecification,
   MapLibreMap,
+  Marker,
   ScaleControl,
   setWorkerUrl,
 } from "maplibre-gl";
@@ -14,6 +15,8 @@ import type { FeatureCollection } from "geojson";
 import type { Advisories } from "../api/advisories.js";
 import type { Airports } from "../api/airports.js";
 import type { Bbox, Isolines } from "../api/eclipses.js";
+import { theme } from "../theme.js";
+import type { Coordinates } from "../utils.js";
 import {
   ADVISORIES_LAYERS,
   ADVISORIES_SOURCE_ID,
@@ -51,6 +54,10 @@ type EclipseMapProps = {
   advisories: Advisories | null;
   // Whether the advisories show; false for a past eclipse
   showAdvisories: boolean;
+  // The selected point, marked on the map; null when there's none
+  spot: Coordinates | null;
+  // Called with the point the user clicks, wrapped to -180 to 180
+  onSelect: (point: Coordinates) => void;
   // Where the map writes the mouse position as it moves (null when it leaves the map) and the zoom
   // once loaded and as it changes
   mapStatus: MapStatusStore;
@@ -92,6 +99,8 @@ export function EclipseMap({
   airports,
   advisories,
   showAdvisories,
+  spot,
+  onSelect,
   mapStatus,
   attributionRef,
 }: EclipseMapProps) {
@@ -99,6 +108,8 @@ export function EclipseMap({
   // added after that
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
+  // The latest onSelect, so the map, made once, never calls a stale one
+  const select = useEffectEvent(onSelect);
 
   // One map for the component's lifetime, whatever the date
   useEffect(() => {
@@ -142,6 +153,8 @@ export function EclipseMap({
     // Wrapped, so panning past the antimeridian still reads -180 to 180
     map.on("mousemove", (event) => mapStatus.set({ cursor: event.lngLat.wrap() }));
     map.on("mouseout", () => mapStatus.set({ cursor: null }));
+    // On the map itself, not a layer, so nothing drawn on it blocks a click (DESIGN.md A2)
+    map.on("click", (event) => select(event.lngLat.wrap()));
     map.on("zoom", onZoom);
 
     // MapLibre's own control, so the credits follow the style and sources. Mounted by hand
@@ -213,6 +226,16 @@ export function EclipseMap({
     if (!map || advisories === null) return;
     showSource(map, ADVISORIES_SOURCE_ID, advisoriesSource(advisories), ADVISORIES_LAYERS);
   }, [map, advisories]);
+
+  // A marker on the selected point, in the accent colour that marks a selection; gone once there's
+  // none
+  useEffect(() => {
+    if (!map || spot === null) return;
+    const marker = new Marker({ color: theme["--color-accent"] }).setLngLat(spot).addTo(map);
+    return () => {
+      marker.remove();
+    };
+  }, [map, spot]);
 
   // The advisories hidden rather than cleared, so they show again without sending their data anew
   useEffect(() => {

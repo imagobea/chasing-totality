@@ -7,7 +7,7 @@ import { LayersPanel } from "./components/LayersPanel.js";
 import { StatusBar } from "./components/StatusBar.js";
 import { EclipseMap } from "./map/EclipseMap.js";
 import { createMapStatusStore } from "./map/mapStatus.js";
-import { firstUpcomingEclipse, isPast } from "./utils.js";
+import { type Coordinates, firstUpcomingEclipse, isPast } from "./utils.js";
 
 export function App() {
   // The eclipses that have data, earliest first
@@ -21,6 +21,8 @@ export function App() {
   const [airports, setAirports] = useState<Airports | null>(null);
   // Every place's travel advisory, null until they arrive or when they can't be fetched
   const [advisories, setAdvisories] = useState<Advisories | null>(null);
+  // The point clicked on the map, null until one is
+  const [spot, setSpot] = useState<Coordinates | null>(null);
   // The cursor and zoom the map reports, one store for the app's lifetime
   const [mapStatus] = useState(createMapStatusStore);
   const attributionRef = useRef<HTMLDivElement>(null);
@@ -124,6 +126,8 @@ export function App() {
           airports={airports}
           advisories={advisories}
           showAdvisories={!past}
+          spot={spot}
+          onSelect={setSpot}
           mapStatus={mapStatus}
           attributionRef={attributionRef}
         />
