@@ -153,7 +153,8 @@ export function EclipseMap({
     // Wrapped, so panning past the antimeridian still reads -180 to 180
     map.on("mousemove", (event) => mapStatus.set({ cursor: event.lngLat.wrap() }));
     map.on("mouseout", () => mapStatus.set({ cursor: null }));
-    // On the map itself, not a layer, so nothing drawn on it blocks a click (DESIGN.md A2)
+    // On the map itself, not a layer, so nothing drawn on it blocks a click (DESIGN.md A2).
+    // TODO: a click in space, off the globe, selects the point on the horizon, as the cursor reads.
     map.on("click", (event) => select(event.lngLat.wrap()));
     map.on("zoom", onZoom);
 

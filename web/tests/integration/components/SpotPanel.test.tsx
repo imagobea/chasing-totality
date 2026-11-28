@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Place, PlaceAnswer } from "../../../src/api/place.js";
 import { SpotPanel } from "../../../src/components/SpotPanel.js";
 
@@ -37,6 +37,14 @@ function found(place: Place | null) {
     ok: true,
     json: async (): Promise<PlaceAnswer> => ({ place, source: SOURCE }),
   });
+}
+
+// A button outside the panel, such as the map or the eclipse picker, removed when the test ends
+function outsideButton() {
+  const button = document.createElement("button");
+  document.body.append(button);
+  onTestFinished(() => button.remove());
+  return button;
 }
 
 function panel() {
@@ -112,6 +120,27 @@ describe("SpotPanel", () => {
     unmount();
     const signal = vi.mocked(fetch).mock.calls[0]![1]!.signal!;
     expect(signal.aborted).toBe(true);
+  });
+
+  it("gives the focus back to what had it before it opened when it closes with the focus inside", () => {
+    mockApi(() => new Promise(() => {}));
+    const map = outsideButton();
+    map.focus();
+    const { unmount } = render(<SpotPanel point={POINT} onClose={() => {}} />);
+    screen.getByRole("button", { name: "Close spot" }).focus();
+    unmount();
+    expect(document.activeElement).toBe(map);
+  });
+
+  it("leaves the focus where the user moved it when it closes", () => {
+    mockApi(() => new Promise(() => {}));
+    const map = outsideButton();
+    const picker = outsideButton();
+    map.focus();
+    const { unmount } = render(<SpotPanel point={POINT} onClose={() => {}} />);
+    picker.focus();
+    unmount();
+    expect(document.activeElement).toBe(picker);
   });
 
   it("closes on Escape, and stops listening once it's gone", () => {

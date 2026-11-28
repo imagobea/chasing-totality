@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { fetchPlace, type Place, type PlaceAnswer } from "../api/place.js";
 import { type Coordinates, formatCoordinates } from "../utils.js";
 
@@ -23,6 +23,7 @@ function regionOf(place: Place | null) {
 // point starts afresh.
 export function SpotPanel({ point, onClose }: SpotPanelProps) {
   const [lookup, setLookup] = useState<Lookup>({ status: "loading" });
+  const panelRef = useRef<HTMLElement>(null);
   // The latest onClose, without listening anew each time it changes
   const close = useEffectEvent(onClose);
 
@@ -41,7 +42,20 @@ export function SpotPanel({ point, onClose }: SpotPanelProps) {
     return () => controller.abort();
   }, [point]);
 
-  // Escape closes the panel wherever the focus is
+  // Focus goes back to what had it before the panel opened, usually the map, when the panel closes
+  // with the focus inside it or lost with it. Focus the user moved elsewhere stays there.
+  useEffect(() => {
+    const previous = document.activeElement;
+    const panel = panelRef.current;
+    return () => {
+      const focus = document.activeElement;
+      const lost = focus === null || focus === document.body || panel?.contains(focus);
+      if (lost && previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, []);
+
+  // Escape closes the panel wherever the focus is.
+  // TODO: Escape also closes the panel while the eclipse picker's list is open, closing both.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
@@ -55,7 +69,7 @@ export function SpotPanel({ point, onClose }: SpotPanelProps) {
   const loading = lookup.status === "loading";
 
   return (
-    <aside className="spot-panel" aria-label="Spot" aria-busy={loading}>
+    <aside ref={panelRef} className="spot-panel" aria-label="Spot" aria-busy={loading}>
       <header className="spot-header">
         <div>
           <p className="kicker">{place?.address?.country ?? "—"}</p>
