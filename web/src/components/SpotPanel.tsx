@@ -13,10 +13,11 @@ type SpotPanelProps = {
 type Lookup =
   { status: "loading" } | { status: "done"; answer: PlaceAnswer } | { status: "failed" };
 
-// The place's region: its state, or the nearest level down when it has none
+// The place's region: its state, or the nearest level down when it has none. Empty text counts as
+// none here and in the header, since Nominatim can send an empty name.
 function regionOf(place: Place | null) {
   const address = place?.address;
-  return address?.state ?? address?.province ?? address?.county;
+  return address?.state || address?.province || address?.county;
 }
 
 // The selected point's data, over the map's top-right corner. Shown once per point, so a new
@@ -72,9 +73,9 @@ export function SpotPanel({ point, onClose }: SpotPanelProps) {
     <aside ref={panelRef} className="spot-panel" aria-label="Spot" aria-busy={loading}>
       <header className="spot-header">
         <div>
-          <p className="kicker">{place?.address?.country ?? "—"}</p>
-          <h2 className="spot-name">{loading ? "Looking up…" : (place?.name ?? "—")}</h2>
-          <p className="spot-region">{regionOf(place) ?? "—"}</p>
+          <p className="kicker">{place?.address?.country || "—"}</p>
+          <h2 className="spot-name">{loading ? "Looking up…" : place?.name || "—"}</h2>
+          <p className="spot-region">{regionOf(place) || "—"}</p>
           <p className="spot-coordinates">{formatCoordinates(point)}</p>
         </div>
         <button type="button" className="spot-close" aria-label="Close spot" onClick={onClose}>

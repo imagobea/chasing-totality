@@ -86,6 +86,7 @@ describe("SpotPanel", () => {
       { province: "Cádiz", county: "Northwest Coast" },
       "Cádiz",
     ],
+    ["the province when the state is empty", { state: "", province: "Cádiz" }, "Cádiz"],
     [
       "the county when there's no state or province",
       { county: "Northwest Coast" },
@@ -95,6 +96,13 @@ describe("SpotPanel", () => {
     mockApi(found({ name: "Somewhere", address }));
     render(<SpotPanel point={POINT} onClose={() => {}} />);
     await waitFor(() => expect(headerLines()[2]).toBe(region));
+  });
+
+  it("shows — for a place whose name, region and country are empty", async () => {
+    mockApi(found({ name: "", address: { country: "", state: "", province: "", county: "" } }));
+    render(<SpotPanel point={POINT} onClose={() => {}} />);
+    await waitFor(() => expect(panel().getAttribute("aria-busy")).toBe("false"));
+    expect(headerLines()).toEqual(["—", "—", "—", COORDINATES]);
   });
 
   it("shows — with the coordinates and source when there's no place there", async () => {
