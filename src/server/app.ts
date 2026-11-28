@@ -4,6 +4,8 @@ import { errorHandler } from "./errorHandler.js";
 import { advisories } from "./routes/advisories.js";
 import { airports } from "./routes/airports.js";
 import { eclipses } from "./routes/eclipses.js";
+import { place } from "./routes/place.js";
+import type { NominatimOptions } from "./nominatim.js";
 import { dataPlugin } from "./dataPlugin.js";
 
 type AppOptions = {
@@ -12,13 +14,15 @@ type AppOptions = {
   // The data folder: isolines/<date>.geojson, one per eclipse, airports.geojson and
   // advisories.geojson
   dataDir?: string;
+  // Overrides for the Nominatim client, so tests can shorten its waits
+  nominatim?: Partial<NominatimOptions>;
 };
 
 // Two levels up from src/server/ and dist/server/ alike
 const DATA_DIR = fileURLToPath(new URL("../../data/", import.meta.url));
 
 // Builds the app without listening, so tests can call it through inject
-export function buildApp({ logger = false, dataDir = DATA_DIR }: AppOptions = {}) {
+export function buildApp({ logger = false, dataDir = DATA_DIR, nominatim }: AppOptions = {}) {
   const app = Fastify({ logger });
 
   app.setErrorHandler(errorHandler);
@@ -32,6 +36,7 @@ export function buildApp({ logger = false, dataDir = DATA_DIR }: AppOptions = {}
   app.register(eclipses);
   app.register(airports);
   app.register(advisories);
+  app.register(place, { nominatim });
 
   return app;
 }
