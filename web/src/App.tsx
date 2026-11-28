@@ -24,6 +24,8 @@ export function App() {
   const [advisories, setAdvisories] = useState<Advisories | null>(null);
   // The point clicked on the map, null until one is or once the panel closes
   const [spot, setSpot] = useState<Coordinates | null>(null);
+  // Clicks on the map so far, so each one, even on the same point, opens a fresh panel
+  const [clicks, setClicks] = useState(0);
   // The cursor and zoom the map reports, one store for the app's lifetime
   const [mapStatus] = useState(createMapStatusStore);
   const attributionRef = useRef<HTMLDivElement>(null);
@@ -128,15 +130,16 @@ export function App() {
           advisories={advisories}
           showAdvisories={!past}
           spot={spot}
-          onSelect={setSpot}
+          onSelect={(point) => {
+            setSpot(point);
+            setClicks((count) => count + 1);
+          }}
           mapStatus={mapStatus}
           attributionRef={attributionRef}
         />
         <LayersPanel airports={airports} advisories={advisories} showTravelLayers={!past} />
-        {/* Keyed by the point, so each click starts the panel afresh */}
-        {spot && (
-          <SpotPanel key={`${spot.lng},${spot.lat}`} point={spot} onClose={() => setSpot(null)} />
-        )}
+        {/* Keyed by the click, so each one starts the panel afresh */}
+        {spot && <SpotPanel key={clicks} point={spot} onClose={() => setSpot(null)} />}
       </main>
       <StatusBar mapStatus={mapStatus} attributionRef={attributionRef} />
     </div>

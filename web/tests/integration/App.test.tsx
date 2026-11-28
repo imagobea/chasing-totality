@@ -582,6 +582,20 @@ describe("App", () => {
     expect(heading()).toBe("Looking up…");
   });
 
+  it("looks the place up afresh when the same point is clicked again, after a failure", async () => {
+    let calls = 0;
+    mockApi(async () => eclipseList(), {
+      place: (_point, signal) =>
+        ++calls === 1 ? Promise.resolve({ ok: false, status: 504 }) : pendingUntilAborted(signal),
+    });
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
+    await waitFor(() => expect(screen.getByText("Place lookup unavailable")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
+    expect(within(spotPanel()!).getByRole("heading").textContent).toBe("Looking up…");
+    expect(screen.queryByText("Place lookup unavailable")).toBeNull();
+  });
+
   it("closes the spot panel and clears the mark from its close button", async () => {
     mockApi(async () => eclipseList());
     render(<App />);
