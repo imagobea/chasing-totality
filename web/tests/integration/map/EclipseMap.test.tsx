@@ -1,7 +1,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { AttributionControl, MapLibreMap, ScaleControl } from "maplibre-gl";
 import polygonClipping from "polygon-clipping";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Advisories } from "../../../src/api/advisories.js";
 import type { Airports } from "../../../src/api/airports.js";
 import type { Bbox, Isolines } from "../../../src/api/eclipses.js";
@@ -11,7 +11,7 @@ import {
   advisoriesSource,
   hatchImageId,
 } from "../../../src/map/advisories.js";
-import { TRAVEL_MINZOOM } from "../../../src/map/constants.js";
+import { SELECT_DELAY_MS, TRAVEL_MINZOOM } from "../../../src/map/constants.js";
 import {
   AIRPORT_ICON_ID,
   AIRPORT_ICON_OPTIONS,
@@ -66,6 +66,16 @@ const attribution = vi.hoisted(() => {
 // The scale control, which only needs to be told apart from other controls
 const scale = vi.hoisted(() => ({ stands: "for the scale bar" }));
 
+// The markers made so far, each recording where it went and whether it was removed
+const markers = vi.hoisted(
+  () =>
+    [] as {
+      setLngLat: ReturnType<typeof vi.fn>;
+      addTo: ReturnType<typeof vi.fn>;
+      remove: ReturnType<typeof vi.fn>;
+    }[],
+);
+
 // jsdom can't draw images, so the airport icon is a stand-in that loads at once
 const icon = vi.hoisted(() => ({ stands: "for the airport icon" }));
 vi.mock("../../../src/map/airports.js", async (importOriginal) => ({
@@ -89,6 +99,11 @@ vi.mock("maplibre-gl", () => ({
   }),
   ScaleControl: vi.fn(function () {
     return scale;
+  }),
+  Marker: vi.fn(function () {
+    const marker = { setLngLat: vi.fn(() => marker), addTo: vi.fn(() => marker), remove: vi.fn() };
+    markers.push(marker);
+    return marker;
   }),
   setWorkerUrl: vi.fn(),
 }));
@@ -132,6 +147,14 @@ function fire(event: string, payload?: unknown) {
   act(() => listener(payload));
 }
 
+// Fakes setTimeout for this test only, so a click's wait can be skipped
+function useFakeTimeouts() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+}
+
 // Loads the style, then lets the airport icon finish loading
 async function loadStyle() {
   fire("load");
@@ -150,6 +173,8 @@ function mapProps(
     airports,
     advisories,
     showAdvisories: true,
+    spot: null,
+    onSelect: vi.fn(),
     mapStatus: createMapStatusStore(),
     attributionRef: { current: document.createElement("div") },
   };
@@ -162,6 +187,7 @@ describe("EclipseMap", () => {
     vi.restoreAllMocks();
     map.getSource.mockReset();
     map.getLayer.mockReset();
+    markers.length = 0;
   });
 
   it("adds nothing until the style has loaded", () => {
@@ -206,6 +232,61 @@ describe("EclipseMap", () => {
     expect(props.mapStatus.get().cursor).toEqual(wrapped);
     fire("mouseout");
     expect(props.mapStatus.get().cursor).toBeNull();
+  });
+
+  it("selects the wrapped point the user clicks once no second click follows", () => {
+    useFakeTimeouts();
+    const props = mapProps(null);
+    render(<EclipseMap {...props} />);
+    const wrapped = { lng: -6.35, lat: 36.78 };
+    fire("click", { lngLat: { wrap: () => wrapped } });
+    vi.advanceTimersByTime(SELECT_DELAY_MS - 1);
+    expect(props.onSelect).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(props.onSelect).toHaveBeenCalledExactlyOnceWith(wrapped);
+  });
+
+  it("selects nothing on a double-click, which zooms instead", () => {
+    useFakeTimeouts();
+    const props = mapProps(null);
+    render(<EclipseMap {...props} />);
+    fire("click", { lngLat: { wrap: () => ({ lng: 1, lat: 2 }) } });
+    fire("click", { lngLat: { wrap: () => ({ lng: 1, lat: 2 }) } });
+    fire("dblclick");
+    vi.advanceTimersByTime(SELECT_DELAY_MS);
+    expect(props.onSelect).not.toHaveBeenCalled();
+  });
+
+  it("selects only the last of two clicks too far apart for a double-click", () => {
+    useFakeTimeouts();
+    const props = mapProps(null);
+    render(<EclipseMap {...props} />);
+    fire("click", { lngLat: { wrap: () => ({ lng: 1, lat: 2 }) } });
+    fire("click", { lngLat: { wrap: () => ({ lng: 3, lat: 4 }) } });
+    vi.advanceTimersByTime(SELECT_DELAY_MS);
+    expect(props.onSelect).toHaveBeenCalledExactlyOnceWith({ lng: 3, lat: 4 });
+  });
+
+  it("selects nothing when the map goes away before the click's wait is over", () => {
+    useFakeTimeouts();
+    const props = mapProps(null);
+    const { unmount } = render(<EclipseMap {...props} />);
+    fire("click", { lngLat: { wrap: () => ({ lng: 1, lat: 2 }) } });
+    unmount();
+    vi.advanceTimersByTime(SELECT_DELAY_MS);
+    expect(props.onSelect).not.toHaveBeenCalled();
+  });
+
+  it("selects through the latest onSelect after a rerender", () => {
+    useFakeTimeouts();
+    const props = mapProps(null);
+    const { rerender } = render(<EclipseMap {...props} />);
+    const onSelect = vi.fn();
+    rerender(<EclipseMap {...props} onSelect={onSelect} />);
+    fire("click", { lngLat: { wrap: () => ({ lng: 1, lat: 2 }) } });
+    vi.advanceTimersByTime(SELECT_DELAY_MS);
+    expect(onSelect).toHaveBeenCalledWith({ lng: 1, lat: 2 });
+    expect(props.onSelect).not.toHaveBeenCalled();
   });
 
   it("reports the zoom once loaded, and again as it changes", async () => {
@@ -389,6 +470,28 @@ describe("EclipseMap", () => {
     rerender(<EclipseMap {...props} advisories={ADVISORIES} />);
     expect(layersFrom(ADVISORIES_SOURCE_ID)).toEqual(ADVISORIES_LAYERS);
     expect(advisoriesVisibility()).toEqual(["none", "none"]);
+  });
+
+  it("marks no point until the style has loaded", () => {
+    render(<EclipseMap {...mapProps(null)} spot={{ lng: 1, lat: 2 }} />);
+    expect(markers).toEqual([]);
+  });
+
+  it("marks the selected point, moves the mark to a new one and removes it once there's none", async () => {
+    const props = mapProps(null);
+    const { rerender } = render(<EclipseMap {...props} spot={{ lng: 1, lat: 2 }} />);
+    await loadStyle();
+    expect(markers).toHaveLength(1);
+    expect(markers[0]!.setLngLat).toHaveBeenCalledWith({ lng: 1, lat: 2 });
+    expect(markers[0]!.addTo).toHaveBeenCalledWith(map);
+
+    rerender(<EclipseMap {...props} spot={{ lng: 3, lat: 4 }} />);
+    expect(markers[0]!.remove).toHaveBeenCalled();
+    expect(markers[1]!.setLngLat).toHaveBeenCalledWith({ lng: 3, lat: 4 });
+
+    rerender(<EclipseMap {...props} spot={null} />);
+    expect(markers[1]!.remove).toHaveBeenCalled();
+    expect(markers).toHaveLength(2);
   });
 
   it("fits the map to the whole path of each eclipse picked, before its isolines arrive", async () => {

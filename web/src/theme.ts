@@ -61,6 +61,7 @@ export const theme = {
   "--border-width": "1px",
   "--radius": "0",
   "--panel-corner": "10px",
+  "--spot-panel-width": "320px",
   "--target-min": "44px",
 } as const;
 

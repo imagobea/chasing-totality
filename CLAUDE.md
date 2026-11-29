@@ -70,6 +70,7 @@ Node 24 (`.nvmrc`), pnpm via corepack. Run from the repo root.
 - Don't commit unless asked; never push or open PRs. Leave one commit's worth of changes uncommitted, suggest a commit message, and wait for the user to commit before starting the next.
 - Fix mistakes forward in a new commit; never amend, rebase or force-push (PRs are squash-merged)
 - Review findings, including `/code-review` and `/simplify` output: a numbered table, most severe first (# | issue in one line | file:line | address? yes/no + why | suggested fix), then a recommendation and details or snippets below. Describe fixes; apply only the ones asked for, even when the skill would apply them itself.
+- Before handing over any change, review it yourself as a reviewer would: what can break that the tests don't cover (timeouts, cleanup, races, leftovers). Fix what you find, then hand it over.
 - Verify claims from subagents or reviews (read the code, reason it through) before passing them on
 - Before running web tests, run `source ~/.nvm/nvm.sh && nvm use` (the shell defaults to Node 20)
 
