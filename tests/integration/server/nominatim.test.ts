@@ -48,6 +48,21 @@ describe("createNominatim", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it("counts the wait for its turn towards the timeout", async () => {
+    vi.mocked(fetch).mockImplementation(hangingFetch);
+    const reverse = createNominatim(OPTIONS);
+    // Only takes the first turn, so the second lookup waits for its own
+    void reverse(1, 1);
+    const queued = reverse(2, 2);
+    let settled = false;
+    queued.catch(() => (settled = true));
+
+    await vi.advanceTimersByTimeAsync(299);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(queued).rejects.toMatchObject({ statusCode: 504 });
+  });
+
   it("asks for the rounded point at town level, in English, with its client name", async () => {
     await createNominatim(OPTIONS)(36.77849, -6.35151);
 
@@ -72,30 +87,6 @@ describe("createNominatim", () => {
     await rejected;
   });
 
-  it("fails with 504 when the body takes longer than the time left", async () => {
-    vi.mocked(fetch).mockImplementation(stallingBodyFetch);
-    const answer = createNominatim(OPTIONS)(1, 1);
-    const rejected = expect(answer).rejects.toMatchObject({ statusCode: 504 });
-
-    await vi.advanceTimersByTimeAsync(300);
-    await rejected;
-  });
-
-  it("counts the wait for its turn towards the timeout", async () => {
-    vi.mocked(fetch).mockImplementation(hangingFetch);
-    const reverse = createNominatim(OPTIONS);
-    // Only takes the first turn, so the second lookup waits for its own
-    void reverse(1, 1);
-    const queued = reverse(2, 2);
-    let settled = false;
-    queued.catch(() => (settled = true));
-
-    await vi.advanceTimersByTimeAsync(299);
-    expect(settled).toBe(false);
-    await vi.advanceTimersByTimeAsync(1);
-    await expect(queued).rejects.toMatchObject({ statusCode: 504 });
-  });
-
   it("fails with 502 when Nominatim can't be reached", async () => {
     vi.mocked(fetch).mockRejectedValue(new TypeError("fetch failed"));
     await expect(createNominatim(OPTIONS)(1, 1)).rejects.toMatchObject({ statusCode: 502 });
@@ -113,6 +104,15 @@ describe("createNominatim", () => {
 
     await expect(createNominatim(OPTIONS)(1, 1)).rejects.toMatchObject({ statusCode: 502 });
     expect(cancel).toHaveBeenCalled();
+  });
+
+  it("fails with 504 when the body takes longer than the time left", async () => {
+    vi.mocked(fetch).mockImplementation(stallingBodyFetch);
+    const answer = createNominatim(OPTIONS)(1, 1);
+    const rejected = expect(answer).rejects.toMatchObject({ statusCode: 504 });
+
+    await vi.advanceTimersByTimeAsync(300);
+    await rejected;
   });
 
   it.each([
