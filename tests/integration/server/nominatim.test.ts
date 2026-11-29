@@ -82,9 +82,10 @@ describe("createNominatim", () => {
   });
 
   it("counts the wait for its turn towards the timeout", async () => {
-    const reverse = createNominatim(OPTIONS);
-    void reverse(1, 1);
     vi.mocked(fetch).mockImplementation(hangingFetch);
+    const reverse = createNominatim(OPTIONS);
+    // Only takes the first turn, so the second lookup waits for its own
+    void reverse(1, 1);
     const queued = reverse(2, 2);
     let settled = false;
     queued.catch(() => (settled = true));
