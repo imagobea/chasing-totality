@@ -558,7 +558,7 @@ describe("App", () => {
     );
   });
 
-  it("replaces the spot with a new click, cancelling the previous lookup", async () => {
+  it("replaces the spot with a new click, cancelling the previous lookup", () => {
     mockApi(async () => eclipseList(), { place: (_point, signal) => pendingUntilAborted(signal) });
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
@@ -596,7 +596,7 @@ describe("App", () => {
     expect(screen.queryByText("Place lookup unavailable")).toBeNull();
   });
 
-  it("closes the spot panel and clears the mark from its close button", async () => {
+  it("closes the spot panel and clears the mark from its close button", () => {
     mockApi(async () => eclipseList());
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
@@ -605,7 +605,7 @@ describe("App", () => {
     expect(mapMarked()).toBe("");
   });
 
-  it("closes the spot panel and clears the mark on Escape", async () => {
+  it("closes the spot panel and clears the mark on Escape", () => {
     mockApi(async () => eclipseList());
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
