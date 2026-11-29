@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Place, PlaceAnswer } from "../../../src/api/place.js";
 import { SpotPanel } from "../../../src/components/SpotPanel.js";
@@ -175,11 +175,11 @@ describe("SpotPanel", () => {
     expect(first).not.toHaveBeenCalled();
   });
 
-  it("closes from its close button", async () => {
+  it("closes from its close button", () => {
     mockApi(() => new Promise(() => {}));
     const onClose = vi.fn();
     render(<SpotPanel point={POINT} onClose={onClose} />);
-    await act(async () => screen.getByRole("button", { name: "Close spot" }).click());
+    fireEvent.click(screen.getByRole("button", { name: "Close spot" }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 });
