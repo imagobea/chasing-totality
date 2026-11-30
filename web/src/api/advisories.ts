@@ -8,7 +8,7 @@ export type AdvisoryState = "whole" | "parts" | "none";
 
 // One place, down to what the map reads; the snapshot also holds the UK page's and the shape's own
 // fields
-type Advisory = {
+export type Advisory = {
   state: AdvisoryState;
 };
 

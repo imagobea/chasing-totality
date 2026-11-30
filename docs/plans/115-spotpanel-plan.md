@@ -53,7 +53,7 @@ Clicking the map opens SpotPanel, which says what the clicked point offers for t
 ### Decisions
 
 - **Source:** the advisories snapshot the app already holds for the map. The panel finds the shape that contains the clicked point, in the frontend: no new endpoint, no request, and the panel always agrees with the map's hatching.
-- **Why not the header's country:** Nominatim and the UK sometimes split places differently. E.g. Nominatim puts Laayoune in Morocco, while the UK gives it Western Sahara's advice. Our shapes follow the UK's split, and keep working when Nominatim is down.
+- **Why not the header's country:** the snapshot has no country codes to match it on, and the advice would go whenever Nominatim is down. Both name the same country almost everywhere (see findings).
 - **Good enough, not exact:** it only needs to be right for most points on Earth, so the first shape that contains the point wins.
 - **Shown:** the UK page the advice comes from ("UK advice for Western Sahara"), level, latest change note, last update date, link to the GOV.UK page, and the source line with the snapshot's retrieval date and the OGL credit.
 - **Level:** first pass shows every status in the snapshot as text (avoid all travel or all but essential travel, to the whole place or to parts), both when a place has both, plus the legend's hatch as the non-colour signal. Wording refined later.
@@ -66,7 +66,7 @@ Clicking the map opens SpotPanel, which says what the clicked point offers for t
 - **Sea, or a place with no UK page** (the UK itself): "No advisory data".
 - **On a border:** no ranking between the shapes that match; a point in a gap between the rounded shapes gets "No advisory data".
 - **Antimeridian:** nothing special, since the shapes are split at ±180° and the clicked point is wrapped.
-- **Disputed places:** the header may name another country (Morocco for Laayoune); the section names the UK page it quotes, so both read sensibly.
+- **Header and section disagree:** they may name different countries. At 9.559° N, 24.546° E, the header says South Sudan, but the section shows "UK advice for Sudan", because our shapes put that point in Sudan. The section always says which country's advice it shows, so the user can see why they differ.
 - **Advisories not in yet, or failed to load:** the shared loading and unavailable states.
 - **Past eclipse:** the legend's note that advisories aren't shown for past eclipses.
 
@@ -77,3 +77,9 @@ Clicking the map opens SpotPanel, which says what the clicked point offers for t
 3. The advisory section in SpotPanel. Tests through the panel and the app: whole, parts, none, no shape, loading, unavailable, past eclipse.
 
 ### Deviations and findings
+
+- **Header and section check:** we picked 280 random points on land, 150 worldwide and 130 in the 2027 path, and compared the country Nominatim gives with the shape the section finds. Laayoune was looked up by hand.
+  - Out of the 280, 13 were in Antarctica, where Nominatim returned no country. That leaves 267 to compare.
+  - Out of the 267, 264 got the same country from both, 130 of which are in the 2027 path.
+  - The other 3: Somaliland (under Somalia's UK page), a point 3 km from the Zambia–Zimbabwe border, and a point 22 km inside our Sudan shape that Nominatim puts in South Sudan.
+  - Laayoune: both returned Morocco, but the UK files it under Western Sahara. Our Western Sahara shape only covers the strip east of the Berm, so Laayoune, Dakhla and Smara get Morocco's advice, on the map too. Accepted as is, since fixing it needs other shapes.
