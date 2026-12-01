@@ -340,6 +340,34 @@ body {
   color: var(--color-text-muted);
 }
 
+/* A link that leaves for the full source, drawn like the panel's buttons across the panel's width,
+so it stands apart from the source lines; still a link, since it navigates */
+.spot-action {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  margin: 0 0 var(--space-3);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-control-border);
+  border-radius: var(--radius);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+/* Opens in a new tab, in the link's own colour */
+.spot-action-icon {
+  width: var(--space-3);
+  height: var(--space-3);
+  background: currentColor;
+  mask: url("../assets/external.svg") center / contain no-repeat;
+}
+
+.spot-action:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
 .spot-rating {
   display: flex;
   align-items: center;

@@ -62,11 +62,11 @@ export function SpotAdvisory({ point, advisories, failed, past }: SpotAdvisoryPr
             Updated {formatDate(advisory.fcdo.public_updated_at.slice(0, 10))}:{" "}
             {advisory.fcdo.change_description}
           </p>
-          <p className="spot-line">
-            <a href={advisory.fcdo.url} target="_blank" rel="noreferrer">
-              Full advice on GOV.UK
-            </a>
-          </p>
+          <a className="spot-action" href={advisory.fcdo.url} target="_blank" rel="noreferrer">
+            Full advice on GOV.UK
+            {/* Opens in a new tab, as the arrow shows; the link's name stays the words alone */}
+            <span className="spot-action-icon" aria-hidden="true" />
+          </a>
           {advisories && source && (
             <p className="spot-source">
               <a href={source.url} target="_blank" rel="noreferrer">
