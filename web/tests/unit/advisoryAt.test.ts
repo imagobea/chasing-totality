@@ -3,7 +3,7 @@ import type { Feature, MultiPolygon, Polygon } from "geojson";
 import { describe, expect, it } from "vitest";
 import { advisoryAt } from "../../src/advisoryAt.js";
 import type { Advisories, Advisory, AdvisoryState } from "../../src/api/advisories.js";
-import { advisories } from "../helpers/advisories.js";
+import { advisories, advisory } from "../helpers/advisories.js";
 
 const SNAPSHOT_FILE = new URL("../../../data/advisories.geojson", import.meta.url);
 
@@ -21,7 +21,12 @@ function square(west: number, south: number, east: number, north: number) {
 // The given places, each with its state and shape, in order
 function placesWith(...places: [AdvisoryState, Polygon | MultiPolygon][]): Advisories {
   const features: Feature<Polygon | MultiPolygon, Advisory>[] = places.map(
-    ([state, geometry], id) => ({ type: "Feature", id, properties: { state }, geometry }),
+    ([state, geometry], id) => ({
+      type: "Feature",
+      id,
+      properties: advisory(`Place ${id}`, state),
+      geometry,
+    }),
   );
   return { ...advisories(), features };
 }
@@ -29,9 +34,9 @@ function placesWith(...places: [AdvisoryState, Polygon | MultiPolygon][]): Advis
 describe("advisoryAt", () => {
   it("finds the place whose shape holds the point", () => {
     const places = advisories("whole", "parts", "none");
-    expect(advisoryAt(places, { lng: 0.5, lat: 0.5 })).toEqual({ state: "whole" });
-    expect(advisoryAt(places, { lng: 1.5, lat: 0.5 })).toEqual({ state: "parts" });
-    expect(advisoryAt(places, { lng: 2.5, lat: 0.5 })).toEqual({ state: "none" });
+    expect(advisoryAt(places, { lng: 0.5, lat: 0.5 })).toMatchObject({ state: "whole" });
+    expect(advisoryAt(places, { lng: 1.5, lat: 0.5 })).toMatchObject({ state: "parts" });
+    expect(advisoryAt(places, { lng: 2.5, lat: 0.5 })).toMatchObject({ state: "none" });
   });
 
   it.each([
@@ -49,7 +54,7 @@ describe("advisoryAt", () => {
       { type: "Polygon", coordinates: [square(0, 0, 3, 3), square(1, 1, 2, 2)] },
     ]);
     expect(advisoryAt(places, { lng: 1.5, lat: 1.5 })).toBeNull();
-    expect(advisoryAt(places, { lng: 0.5, lat: 1.5 })).toEqual({ state: "whole" });
+    expect(advisoryAt(places, { lng: 0.5, lat: 1.5 })).toMatchObject({ state: "whole" });
   });
 
   it("finds the place in any of its shape's polygons, on either side of the antimeridian", () => {
@@ -60,8 +65,8 @@ describe("advisoryAt", () => {
         coordinates: [[square(170, -20, 180, -10)], [square(-180, -20, -170, -10)]],
       },
     ]);
-    expect(advisoryAt(places, { lng: 179.5, lat: -15 })).toEqual({ state: "parts" });
-    expect(advisoryAt(places, { lng: -179.5, lat: -15 })).toEqual({ state: "parts" });
+    expect(advisoryAt(places, { lng: 179.5, lat: -15 })).toMatchObject({ state: "parts" });
+    expect(advisoryAt(places, { lng: -179.5, lat: -15 })).toMatchObject({ state: "parts" });
     expect(advisoryAt(places, { lng: 0, lat: -15 })).toBeNull();
   });
 
@@ -70,7 +75,7 @@ describe("advisoryAt", () => {
       ["none", { type: "Polygon", coordinates: [square(0, 0, 2, 1)] }],
       ["whole", { type: "Polygon", coordinates: [square(1, 0, 3, 1)] }],
     );
-    expect(advisoryAt(places, { lng: 1.5, lat: 0.5 })).toEqual({ state: "none" });
+    expect(advisoryAt(places, { lng: 1.5, lat: 0.5 })).toMatchObject({ state: "none" });
   });
 
   it.each([
