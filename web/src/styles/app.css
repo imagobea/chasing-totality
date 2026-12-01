@@ -319,6 +319,31 @@ body {
   color: var(--color-text);
 }
 
+/* A section of the spot's data, under a divider */
+.spot-section {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--color-divider);
+}
+
+.spot-section-name {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: normal;
+}
+
+.spot-line {
+  margin: 0 0 var(--space-2);
+}
+
+.spot-muted {
+  color: var(--color-text-muted);
+}
+
+.spot-levels {
+  margin-bottom: var(--space-2);
+}
+
 .status-bar {
   display: flex;
   flex-wrap: wrap;
