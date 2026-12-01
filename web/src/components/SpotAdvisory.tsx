@@ -1,6 +1,5 @@
-import type { CSSProperties } from "react";
 import { advisoryAt } from "../advisoryAt.js";
-import type { Advisories, AlertStatus } from "../api/advisories.js";
+import type { Advisories, AdvisoryState } from "../api/advisories.js";
 import { type Coordinates, formatDate } from "../utils.js";
 
 type SpotAdvisoryProps = {
@@ -14,16 +13,24 @@ type SpotAdvisoryProps = {
   past: boolean;
 };
 
-// Each UK status in words, first pass taken from the snapshot's own names
-const LEVELS: Record<AlertStatus, string> = {
-  avoid_all_travel_to_whole_country: "Avoid all travel to the whole country",
-  avoid_all_but_essential_travel_to_whole_country:
-    "Avoid all but essential travel to the whole country",
-  avoid_all_travel_to_parts: "Avoid all travel to parts",
-  avoid_all_but_essential_travel_to_parts: "Avoid all but essential travel to parts",
+// Each state as a rating, read with the dot beside it; "avoid all" and "all but essential" are one
+// level, since a trip to see the eclipse is leisure
+const RATINGS: Record<AdvisoryState, string> = {
+  none: "OK",
+  parts: "CAUTION",
+  whole: "AVOID",
 };
 
-// The UK's travel advice for the place whose shape holds the point, as the map hatches it
+// What each state means for a leisure trip to the named place
+function adviceLine(state: AdvisoryState, place: string) {
+  if (state === "whole") return `Leisure travel across ${place} is advised against.`;
+  if (state === "parts") {
+    return `Leisure travel to parts of ${place} is advised against. This spot may or may not be one of them.`;
+  }
+  return `No advice against travel to ${place}.`;
+}
+
+// The UK's travel advice for the place whose shape holds the point, rated by the map's states
 export function SpotAdvisory({ point, advisories, failed, past }: SpotAdvisoryProps) {
   const advisory = advisories && !past ? advisoryAt(advisories, point) : null;
   // The travel advice's source, as opposed to the shapes'
@@ -45,34 +52,12 @@ export function SpotAdvisory({ point, advisories, failed, past }: SpotAdvisoryPr
       {advisory ? (
         <>
           <p className="spot-line">UK advice for {advisory.fcdo.country.name}</p>
-          <ul className="layer-key spot-levels">
-            {advisory.fcdo.alert_status.length === 0 ? (
-              <li>No advice against travel</li>
-            ) : (
-              advisory.fcdo.alert_status.map((status) => (
-                <li key={status}>
-                  {/* The map's hatch, so its density, not its colour alone, tells the levels apart */}
-                  <span
-                    className="hatch"
-                    style={
-                      {
-                        "--hatch-width": `var(--advisory-hatch-${advisory.state}-width)`,
-                        "--hatch-spacing": `var(--advisory-hatch-${advisory.state}-spacing)`,
-                      } as CSSProperties
-                    }
-                    aria-hidden="true"
-                  />
-                  {LEVELS[status]}
-                </li>
-              ))
-            )}
-          </ul>
-          {advisory.state === "parts" && (
-            <p className="spot-line spot-muted">
-              The advice covers parts of {advisory.fcdo.country.name}, which may or may not include
-              this spot.
-            </p>
-          )}
+          {/* The dot's colour repeats the rating, never replaces it */}
+          <p className="spot-rating" data-state={advisory.state}>
+            <span className="spot-rating-dot" aria-hidden="true" />
+            {RATINGS[advisory.state]}
+          </p>
+          <p className="spot-line">{adviceLine(advisory.state, advisory.fcdo.country.name)}</p>
           <p className="spot-line spot-muted">
             Updated {formatDate(advisory.fcdo.public_updated_at.slice(0, 10))}:{" "}
             {advisory.fcdo.change_description}

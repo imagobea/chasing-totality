@@ -340,8 +340,27 @@ body {
   color: var(--color-text-muted);
 }
 
-.spot-levels {
-  margin-bottom: var(--space-2);
+.spot-rating {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  letter-spacing: var(--tracking-kicker);
+}
+
+.spot-rating-dot {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: 50%;
+  background: var(--color-status-ok);
+}
+
+.spot-rating[data-state="parts"] .spot-rating-dot {
+  background: var(--color-advisory-caution);
+}
+
+.spot-rating[data-state="whole"] .spot-rating-dot {
+  background: var(--color-advisory);
 }
 
 .status-bar {

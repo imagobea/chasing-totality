@@ -27,6 +27,7 @@ export const theme = {
   "--color-travel": "#8be4f2",
   "--color-advisory": "#ff8a8a",
   "--color-advisory-text": "#ffb3b3",
+  "--color-advisory-caution": "#f2c879",
   "--color-status-ok": "#9be0ae",
   "--color-label-halo": "#2e3850",
 

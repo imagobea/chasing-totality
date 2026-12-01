@@ -6,21 +6,13 @@ import { getJson } from "./getJson.js";
 // Whether the UK advises against travel to the whole place, to parts of it, or neither
 export type AdvisoryState = "whole" | "parts" | "none";
 
-// The UK's advice for a place, to all of it or to parts of it; a place can have one of each
-export type AlertStatus =
-  | "avoid_all_travel_to_whole_country"
-  | "avoid_all_but_essential_travel_to_whole_country"
-  | "avoid_all_travel_to_parts"
-  | "avoid_all_but_essential_travel_to_parts";
-
 // One place, down to what the map and SpotPanel read; the snapshot also holds the shape's own
 // fields
 export type Advisory = {
   state: AdvisoryState;
-  // The UK page's own fields, under their own names; no statuses when there's no advice
+  // The UK page's own fields, under their own names
   fcdo: {
     country: { name: string; slug: string };
-    alert_status: AlertStatus[];
     public_updated_at: string;
     change_description: string;
     url: string;

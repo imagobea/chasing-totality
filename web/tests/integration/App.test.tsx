@@ -633,7 +633,7 @@ describe("App", () => {
     expect(spotAdvisory().textContent).toContain("Looking up…");
     await act(async () => answer(ok(ADVISORIES)));
     expect(spotAdvisory().textContent).toContain("UK advice for Place 1");
-    expect(spotAdvisory().textContent).toContain("Avoid all travel to parts");
+    expect(spotAdvisory().textContent).toContain("Leisure travel to parts of Place 1");
   });
 
   it("says in the spot panel that the advisories are unavailable when they can't be fetched", async () => {

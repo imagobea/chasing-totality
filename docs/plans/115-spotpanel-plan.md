@@ -56,8 +56,8 @@ Clicking the map opens SpotPanel, which says what the clicked point offers for t
 - **Why not the header's country:** the snapshot has no country codes to match it on, and the advice would go whenever Nominatim is down. Both name the same country almost everywhere (see findings).
 - **Good enough, not exact:** it only needs to be right for most points on Earth, so the first shape that contains the point wins.
 - **Shown:** the UK page the advice comes from ("UK advice for Western Sahara"), level, latest change note, last update date, link to the GOV.UK page, and the source line with the snapshot's retrieval date and the OGL credit.
-- **Level:** first pass shows every status in the snapshot as text (avoid all travel or all but essential travel, to the whole place or to parts), both when a place has both, plus the legend's hatch as the non-colour signal. Wording refined later.
-- **Parts:** says the UK advises against travel to parts of the place, never that the point itself is safe or unsafe.
+- **Level:** ~~first pass shows every status in the snapshot as text (avoid all travel or all but essential travel, to the whole place or to parts), both when a place has both, plus the legend's hatch as the non-colour signal. Wording refined later.~~ our own states, as in 082, rated OK, CAUTION or AVOID with a coloured dot, and a line on leisure travel (see findings).
+- **Parts:** says leisure travel to parts of the place is advised against, and that the spot may or may not be one of them.
 - **Left out:** the last review date, how the shape was matched to its UK page, and Natural Earth's name and code.
 - **Validation:** none, since the point comes from the map and never reaches the API.
 
@@ -83,3 +83,4 @@ Clicking the map opens SpotPanel, which says what the clicked point offers for t
   - Out of the 267, 264 got the same country from both, 130 of which are in the 2027 path.
   - The other 3: Somaliland (under Somalia's UK page), a point 3 km from the Zambia–Zimbabwe border, and a point 22 km inside our Sudan shape that Nominatim puts in South Sudan.
   - Laayoune: both returned Morocco, but the UK files it under Western Sahara. Our Western Sahara shape only covers the strip east of the Berm, so Laayoune, Dakhla and Smara get Morocco's advice, on the map too. Accepted as is, since fixing it needs other shapes.
+- **Level:** the first pass listed the UK's own statuses beside the legend's hatch, which brought back the split 082 had merged and used two vocabularies for one place. The panel now rates our states instead: OK, CAUTION or AVOID, with a dot whose colour repeats the word. Each line speaks of leisure travel, since that's what both UK levels advise against; "against travel" alone would overstate "all but essential".

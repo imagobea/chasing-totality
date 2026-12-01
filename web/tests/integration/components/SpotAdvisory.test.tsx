@@ -19,11 +19,9 @@ function show(
   return screen.getByRole("region", { name: "Travel advisory" });
 }
 
-// The section's levels, top to bottom
-function levels(section: HTMLElement) {
-  return within(section)
-    .queryAllByRole("listitem")
-    .map((item) => item.textContent);
+// The section's rating, read beside its dot; null when it shows none
+function rating(section: HTMLElement) {
+  return section.querySelector("[data-state]")?.textContent ?? null;
 }
 
 describe("SpotAdvisory", () => {
@@ -32,7 +30,7 @@ describe("SpotAdvisory", () => {
   it("says advisories aren't shown for a past eclipse, even once they're in", () => {
     const section = show(IN_FIRST, advisories("whole"), { past: true });
     expect(section.textContent).toContain("Travel advisories aren’t shown for past eclipses.");
-    expect(levels(section)).toEqual([]);
+    expect(rating(section)).toBeNull();
   });
 
   it("says the advisories are unavailable when they failed to load", () => {
@@ -48,42 +46,31 @@ describe("SpotAdvisory", () => {
   it("says there's no data for a point outside every place, e.g. at sea", () => {
     const section = show(OUTSIDE, advisories("whole"));
     expect(section.textContent).toContain("No advisory data");
-    expect(levels(section)).toEqual([]);
+    expect(rating(section)).toBeNull();
   });
 
-  it("names the UK page and its level for a place advised against as a whole", () => {
+  it("rates a place advised against as a whole AVOID, for leisure travel across it", () => {
     const section = show(IN_FIRST, advisories("whole", "parts"));
     expect(section.textContent).toContain("UK advice for Place 0");
-    expect(levels(section)).toEqual(["Avoid all travel to the whole country"]);
+    expect(rating(section)).toBe("AVOID");
+    expect(section.textContent).toContain("Leisure travel across Place 0 is advised against.");
     expect(section.textContent).not.toContain("may or may not");
   });
 
-  it("says advice to parts of a place may or may not cover the spot", () => {
+  it("rates a place advised against in parts CAUTION, without saying whether the spot is in them", () => {
     const section = show(IN_SECOND, advisories("whole", "parts"));
     expect(section.textContent).toContain("UK advice for Place 1");
-    expect(levels(section)).toEqual(["Avoid all travel to parts"]);
+    expect(rating(section)).toBe("CAUTION");
     expect(section.textContent).toContain(
-      "The advice covers parts of Place 1, which may or may not include this spot.",
+      "Leisure travel to parts of Place 1 is advised against. This spot may or may not be one of them.",
     );
   });
 
-  it("says there's no advice against travel to a place without any", () => {
+  it("rates a place without advice against travel OK", () => {
     const section = show(IN_THIRD, advisories("whole", "parts", "none"));
     expect(section.textContent).toContain("UK advice for Place 2");
-    expect(levels(section)).toEqual(["No advice against travel"]);
-  });
-
-  it("lists every level a place has, in the snapshot's order", () => {
-    const places = advisories("parts");
-    places.features[0]!.properties.fcdo.alert_status = [
-      "avoid_all_travel_to_parts",
-      "avoid_all_but_essential_travel_to_parts",
-    ];
-    const section = show(IN_FIRST, places);
-    expect(levels(section)).toEqual([
-      "Avoid all travel to parts",
-      "Avoid all but essential travel to parts",
-    ]);
+    expect(rating(section)).toBe("OK");
+    expect(section.textContent).toContain("No advice against travel to Place 2.");
   });
 
   it("gives the latest change with its day and links to the full advice", () => {

@@ -2,13 +2,6 @@
 
 import type { Advisories, Advisory, AdvisoryState } from "../../src/api/advisories.js";
 
-// The UK's status for each state, the strictest one
-const ALERTS: Record<AdvisoryState, Advisory["fcdo"]["alert_status"]> = {
-  whole: ["avoid_all_travel_to_whole_country"],
-  parts: ["avoid_all_travel_to_parts"],
-  none: [],
-};
-
 // A place called name, with the given state and its UK page's fields
 export function advisory(name: string, state: AdvisoryState): Advisory {
   const slug = name.toLowerCase().replaceAll(" ", "-");
@@ -16,7 +9,6 @@ export function advisory(name: string, state: AdvisoryState): Advisory {
     state,
     fcdo: {
       country: { name, slug },
-      alert_status: ALERTS[state],
       public_updated_at: "2026-07-30T11:36:13+01:00",
       change_description: `Latest update for ${name}.`,
       url: `https://www.gov.uk/foreign-travel-advice/${slug}`,
