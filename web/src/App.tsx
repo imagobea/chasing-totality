@@ -150,7 +150,7 @@ export function App() {
               point={spot}
               advisories={advisories}
               failed={advisoriesFailed}
-              past={past}
+              showAdvisories={!past}
             />
           </SpotPanel>
         )}

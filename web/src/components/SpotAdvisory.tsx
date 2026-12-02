@@ -9,8 +9,8 @@ type SpotAdvisoryProps = {
   advisories: Advisories | null;
   // Whether the advisories failed to load
   failed: boolean;
-  // Whether the eclipse is past, when advisories aren't shown
-  past: boolean;
+  // Whether the advisories show; false for a past eclipse
+  showAdvisories: boolean;
 };
 
 // Each state as a rating, read with the dot beside it; "avoid all" and "all but essential" are one
@@ -31,12 +31,12 @@ function adviceLine(state: AdvisoryState, place: string) {
 }
 
 // The UK's travel advice for the place whose shape holds the point, rated by the map's states
-export function SpotAdvisory({ point, advisories, failed, past }: SpotAdvisoryProps) {
-  const advisory = advisories && !past ? advisoryAt(advisories, point) : null;
+export function SpotAdvisory({ point, advisories, failed, showAdvisories }: SpotAdvisoryProps) {
+  const advisory = advisories && showAdvisories ? advisoryAt(advisories, point) : null;
   // The travel advice's source, as opposed to the shapes'
   const source = advisories?.sources.find(({ fields }) => fields === "fcdo");
   // Why there's no advice to show, in the order it applies
-  const note = past
+  const note = !showAdvisories
     ? "Travel advisories aren’t shown for past eclipses."
     : failed
       ? "Advisories unavailable"

@@ -13,9 +13,16 @@ const OUTSIDE = { lng: 10, lat: 10 };
 function show(
   point: { lng: number; lat: number },
   places: Advisories | null,
-  { failed = false, past = false } = {},
+  { failed = false, showAdvisories = true } = {},
 ) {
-  render(<SpotAdvisory point={point} advisories={places} failed={failed} past={past} />);
+  render(
+    <SpotAdvisory
+      point={point}
+      advisories={places}
+      failed={failed}
+      showAdvisories={showAdvisories}
+    />,
+  );
   return screen.getByRole("region", { name: "Travel advisory" });
 }
 
@@ -28,7 +35,7 @@ describe("SpotAdvisory", () => {
   afterEach(cleanup);
 
   it("says advisories aren't shown for a past eclipse, even once they're in", () => {
-    const section = show(IN_FIRST, advisories("whole"), { past: true });
+    const section = show(IN_FIRST, advisories("whole"), { showAdvisories: false });
     expect(section.textContent).toContain("Travel advisories aren’t shown for past eclipses.");
     expect(rating(section)).toBeNull();
   });
