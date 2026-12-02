@@ -67,6 +67,8 @@ export function SpotAdvisory({ point, advisories, failed, past }: SpotAdvisoryPr
             {/* Opens in a new tab, as the arrow shows; the link's name stays the words alone */}
             <span className="spot-action-icon" aria-hidden="true" />
           </a>
+          {/* There's always an advisories snapshot when an advisory was found, but TypeScript
+          can't tell, so we check again before reading its retrieval date */}
           {advisories && source && (
             <p className="spot-source">
               <a href={source.url} target="_blank" rel="noreferrer">
