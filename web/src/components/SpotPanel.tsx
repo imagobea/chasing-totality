@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { fetchPlace, type Place, type PlaceAnswer } from "../api/place.js";
 import { type Coordinates, formatCoordinates } from "../utils.js";
 
@@ -7,6 +7,8 @@ type SpotPanelProps = {
   point: Coordinates;
   // Clears the selection, from the close button or Escape
   onClose: () => void;
+  // The panel's sections under the header, such as the travel advisory
+  children?: ReactNode;
 };
 
 // Where the place lookup is at: under way, answered (with a place or none), or failed
@@ -22,7 +24,7 @@ function regionOf(place: Place | null) {
 
 // The selected point's data, over the map's top-right corner. Shown once per point, so a new
 // point starts afresh.
-export function SpotPanel({ point, onClose }: SpotPanelProps) {
+export function SpotPanel({ point, onClose, children }: SpotPanelProps) {
   const [lookup, setLookup] = useState<Lookup>({ status: "loading" });
   const panelRef = useRef<HTMLElement>(null);
   // The latest onClose, without listening anew each time it changes
@@ -91,6 +93,7 @@ export function SpotPanel({ point, onClose }: SpotPanelProps) {
           , {answer.source.licence}, live
         </p>
       )}
+      {children}
     </aside>
   );
 }

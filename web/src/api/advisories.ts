@@ -6,10 +6,17 @@ import { getJson } from "./getJson.js";
 // Whether the UK advises against travel to the whole place, to parts of it, or neither
 export type AdvisoryState = "whole" | "parts" | "none";
 
-// One place, down to what the map reads; the snapshot also holds the UK page's and the shape's own
+// One place, down to what the map and SpotPanel read; the snapshot also holds the shape's own
 // fields
-type Advisory = {
+export type Advisory = {
   state: AdvisoryState;
+  // The UK page's own fields, under their own names
+  fcdo: {
+    country: { name: string; slug: string };
+    public_updated_at: string;
+    change_description: string;
+    url: string;
+  };
 };
 
 // Where the advice or the shapes come from, labelled with the group of place fields it supplies. A

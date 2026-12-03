@@ -43,6 +43,7 @@ vi.mock("../../src/map/EclipseMap.js", () => ({
       <p aria-label="Marked">{spot && `${spot.lng},${spot.lat}`}</p>
       <button onClick={() => onSelect({ lng: -6.352, lat: 36.778 })}>Click Sanlúcar</button>
       <button onClick={() => onSelect({ lng: -8.5, lat: 36.5 })}>Click the sea</button>
+      <button onClick={() => onSelect({ lng: 1.5, lat: 0.5 })}>Click Place 1</button>
     </div>
   ),
 }));
@@ -82,6 +83,7 @@ const PAST_NOTE = "Airports and travel advisories aren’t shown for past eclips
 const PLACES: Record<string, unknown> = {
   "36.778,-6.352": { name: "Sanlúcar de Barrameda", address: { country: "Spain" } },
   "36.5,-8.5": null,
+  "0.5,1.5": null,
 };
 
 const ISOLINES_URL = /^\/api\/eclipses\/(.+)\/isolines$/;
@@ -197,6 +199,11 @@ function mapMarked() {
 
 function spotPanel() {
   return screen.queryByRole("complementary", { name: "Spot" });
+}
+
+// The spot panel's travel advisory section
+function spotAdvisory() {
+  return within(spotPanel()!).getByRole("region", { name: "Travel advisory" });
 }
 
 function picker() {
@@ -554,7 +561,9 @@ describe("App", () => {
     fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
     expect(mapMarked()).toBe("-6.352,36.778");
     await waitFor(() =>
-      expect(within(spotPanel()!).getByRole("heading").textContent).toBe("Sanlúcar de Barrameda"),
+      expect(within(spotPanel()!).getByRole("heading", { level: 2 }).textContent).toBe(
+        "Sanlúcar de Barrameda",
+      ),
     );
   });
 
@@ -576,7 +585,7 @@ describe("App", () => {
     });
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
-    const heading = () => within(spotPanel()!).getByRole("heading").textContent;
+    const heading = () => within(spotPanel()!).getByRole("heading", { level: 2 }).textContent;
     await waitFor(() => expect(heading()).toBe("Sanlúcar de Barrameda"));
     fireEvent.click(screen.getByRole("button", { name: "Click the sea" }));
     expect(heading()).toBe("Looking up…");
@@ -592,7 +601,7 @@ describe("App", () => {
     fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
     await waitFor(() => expect(screen.getByText("Place lookup unavailable")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
-    expect(within(spotPanel()!).getByRole("heading").textContent).toBe("Looking up…");
+    expect(within(spotPanel()!).getByRole("heading", { level: 2 }).textContent).toBe("Looking up…");
     expect(screen.queryByText("Place lookup unavailable")).toBeNull();
   });
 
@@ -612,6 +621,44 @@ describe("App", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(spotPanel()).toBeNull();
     expect(mapMarked()).toBe("");
+  });
+
+  it("shows the UK advice for the clicked point in the spot panel once the advisories arrive", async () => {
+    let answer: (response: unknown) => void = () => {};
+    mockApi(async () => eclipseList("2027-08-02"), {
+      advisories: () => new Promise((resolve) => (answer = resolve)),
+    });
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Click Place 1" }));
+    expect(spotAdvisory().textContent).toContain("Looking up…");
+    await act(async () => answer(ok(ADVISORIES)));
+    expect(spotAdvisory().textContent).toContain("UK advice for Place 1");
+    expect(spotAdvisory().textContent).toContain("Leisure travel to parts of Place 1");
+  });
+
+  it("says in the spot panel that the advisories are unavailable when they can't be fetched", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mockApi(async () => eclipseList("2027-08-02"), {
+      advisories: async () => ({ ok: false, status: 500 }),
+    });
+    render(<App />);
+    await waitFor(() => expect(warn).toHaveBeenCalledWith(expect.any(String), expect.any(Error)));
+    fireEvent.click(screen.getByRole("button", { name: "Click Place 1" }));
+    expect(spotAdvisory().textContent).toContain("Advisories unavailable");
+  });
+
+  it("notes in the spot panel that a past eclipse shows no advisories", async () => {
+    mockApi(async () => eclipseList("2026-08-12", "2027-08-02"), {
+      isolines: () => new Promise(() => {}),
+    });
+    render(<App />);
+    await waitFor(() => expect(mapAdvisories()).toBe("whole,parts,none"));
+    fireEvent.click(screen.getByRole("button", { name: "Click Place 1" }));
+    expect(spotAdvisory().textContent).toContain("UK advice for Place 1");
+    fireEvent.change(picker(), { target: { value: "2026-08-12" } });
+    expect(spotAdvisory().textContent).toContain(
+      "Travel advisories aren’t shown for past eclipses.",
+    );
   });
 
   it("leaves the picker and countdown empty when the dates can't be fetched", async () => {
