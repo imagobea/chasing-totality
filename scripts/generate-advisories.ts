@@ -6,6 +6,7 @@
 // Run: pnpm data:advisories
 
 import { writeFileSync } from "node:fs";
+import mapshaper from "mapshaper";
 
 // The FCDO fields we use from GOV.UK's Content API; the full schema is published in alphagov's
 // publishing-api repo (content_schemas/dist/formats/travel_advice)
@@ -85,7 +86,7 @@ const CONTENT_API = "https://www.gov.uk/api/content";
 const INDEX_PATH = "/foreign-travel-advice";
 const PAGE_URL = "https://www.gov.uk";
 const NATURAL_EARTH_COMMIT = "f1890d9f152c896d250a77557a5751a93d494776"; // tag v5.1.2
-const NATURAL_EARTH_URL = `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/${NATURAL_EARTH_COMMIT}/geojson/ne_50m_admin_0_map_units.geojson`;
+const NATURAL_EARTH_URL = `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/${NATURAL_EARTH_COMMIT}/geojson/ne_10m_admin_0_map_units.geojson`;
 // The details that each source contributes to the snapshot, for attribution
 const SOURCES: Record<string, string>[] = [
   {
@@ -117,7 +118,9 @@ const RETRYABLE = [429, 500, 502, 503, 504]; // any other status fails at once
 // Back to the start of the terminal line and clear it, for progress that overwrites itself
 const CLEAR_LINE = "\r\x1b[K";
 
-// 3 decimals is ~110 m, far finer than Natural Earth's 1:50m borders
+// Detail under ~1 km is dropped to keep the snapshot small; 1:10m's coastal towns still fall inside
+const SIMPLIFY_METRES = 1000;
+// 3 decimals is ~110 m, far finer than the simplified borders
 const COORDINATE_DECIMALS = 3;
 
 // FCDO alert_status values; "avoid all" and "all but essential" count as one level
@@ -260,6 +263,16 @@ async function fetchShapes(): Promise<NaturalEarthShape[]> {
   const { features } = await fetchJson<{ features: NaturalEarthShape[] }>(NATURAL_EARTH_URL);
   if (!features?.length) throw new Error("Natural Earth has no shapes");
   return features;
+}
+
+// Drops detail under SIMPLIFY_METRES, keeping every shape however small. Each border is simplified
+// once for both its neighbours, so no gap or overlap opens between them.
+async function simplifyShapes(shapes: NaturalEarthShape[]): Promise<NaturalEarthShape[]> {
+  const output = await mapshaper.applyCommands(
+    `-i in.json -simplify interval=${SIMPLIFY_METRES} keep-shapes -o out.json -quiet`,
+    { "in.json": { type: "FeatureCollection", features: shapes } },
+  );
+  return (JSON.parse(String(output["out.json"])) as { features: NaturalEarthShape[] }).features;
 }
 
 // Lowercase snake_case without accents: "St-Barthélemy" reads st_barthelemy
@@ -495,15 +508,18 @@ async function main() {
   const shapes = await fetchShapes();
   const seconds = (performance.now() - started) / 1000;
 
-  // Step 3: match each page to its shapes
-  const matches = matchShapes(pages, shapes);
+  // Step 3: simplify the shapes
+  const simplified = await simplifyShapes(shapes);
 
-  // Step 4: build the snapshot, with each shape's state and rounded coordinates
+  // Step 4: match each page to its shapes
+  const matches = matchShapes(pages, simplified);
+
+  // Step 5: build the snapshot, with each shape's state and rounded coordinates
   const snapshot = toAdvisoriesGeoJson(matches, retrieved);
 
-  // Step 5: write the snapshot over the committed one, then report the run for review
+  // Step 6: write the snapshot over the committed one, then report the run for review
   writeFileSync(OUTPUT, `${JSON.stringify(snapshot)}\n`);
-  console.log(`${runSummary(pages, shapes, matches, seconds)}\nWrote ${OUTPUT.pathname}`);
+  console.log(`${runSummary(pages, simplified, matches, seconds)}\nWrote ${OUTPUT.pathname}`);
 }
 
 await main();

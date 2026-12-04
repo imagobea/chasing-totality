@@ -218,6 +218,20 @@ function worldWith(edit: (data: World) => void): World {
   return data;
 }
 
+// A fresh world with Spain drawn as given
+function withSpain(coordinates: Position[][]): World {
+  return worldWith((w) => {
+    w.shapes = w.shapes.filter((s) => s.properties.NAME !== "Spain");
+    w.shapes.push(shape("Spain", {}, coordinates));
+  });
+}
+
+// A border north from 40° N with a point every ~1.1 km, ~220 m either side of the longitude: detail
+// the simplification drops
+function zigzag(lon: number): Position[] {
+  return Array.from({ length: 99 }, (_, i) => [lon + (i % 2 ? -0.002 : 0.002), 40 + (i + 1) / 100]);
+}
+
 // A fresh world with one page changed
 function withPage(slug: string, change: (p: Page) => Page): World {
   return worldWith((data) => {
@@ -339,19 +353,14 @@ describe("generate-advisories", () => {
     ],
     [
       "a ring collapses once rounded",
-      worldWith((w) => {
-        w.shapes = w.shapes.filter((s) => s.properties.NAME !== "Spain");
-        w.shapes.push(
-          shape("Spain", {}, [
-            [
-              [0, 0],
-              [0.0001, 0],
-              [0.0001, 0.0001],
-              [0, 0],
-            ],
-          ]),
-        );
-      }),
+      withSpain([
+        [
+          [0, 0],
+          [0.0001, 0],
+          [0.0001, 0.0001],
+          [0, 0],
+        ],
+      ]),
       /collapses/,
     ],
   ])("fails when %s", async (_, data, error) => {
@@ -401,6 +410,53 @@ describe("generate-advisories", () => {
   ])("reads %j as %s", async (alertStatus, state) => {
     const all = await features(withPage("spain", () => page("spain", "Spain", { alertStatus })));
     expect(byName(all, "Spain")?.properties.state).toBe(state);
+  });
+
+  // Simplification
+  it("keeps a shape however small", async () => {
+    const square: Position[] = [
+      [20, 40],
+      [20.003, 40],
+      [20.003, 40.003],
+      [20, 40.003],
+      [20, 40],
+    ];
+    expect(byName(await features(withSpain([square])), "Spain")?.geometry.coordinates).toEqual([
+      square,
+    ]);
+  });
+
+  it("drops detail under about 1 km", async () => {
+    const coast = [[10, 40], ...zigzag(11), [11, 41], [10, 41], [10, 40]] as Position[];
+    const [ring] = byName(await features(withSpain([coast])), "Spain")?.geometry
+      .coordinates as Position[][];
+    expect(ring.length).toBeLessThan(10);
+  });
+
+  it("simplifies a shared border once, so both neighbours keep the same points on it", async () => {
+    // Spain's ring starts partway along the border, Portugal's at its end: simplified apart, the
+    // two would keep different points
+    const border = zigzag(11);
+    const data = worldWith((w) => {
+      w.shapes = w.shapes.filter((s) => s.properties.NAME !== "Spain");
+      w.pages.push(page("portugal", "Portugal"));
+      w.shapes.push(
+        shape("Spain", {}, [
+          [...border.slice(32), [11, 41], [10, 41], [10, 40], [11, 40], ...border.slice(0, 33)],
+        ]),
+        shape("Portugal", {}, [
+          [[11, 40], [12, 40], [12, 41], [11, 41], ...border.toReversed(), [11, 40]],
+        ]),
+      );
+    });
+    const all = await features(data);
+    // The points within half a degree of the border, once each and sorted
+    const onBorder = (name: string) => {
+      const [ring] = byName(all, name)?.geometry.coordinates as Position[][];
+      const points = ring.filter(([lon]) => Math.abs(lon - 11) < 0.5).map(String);
+      return [...new Set(points)].sort();
+    };
+    expect(onBorder("Spain")).toEqual(onBorder("Portugal"));
   });
 
   // Matching
@@ -477,20 +533,15 @@ describe("generate-advisories", () => {
 
   // Snapshot
   it("rounds coordinates to 3 decimals and drops repeated points", async () => {
-    const data = worldWith((w) => {
-      w.shapes = w.shapes.filter((s) => s.properties.NAME !== "Spain");
-      w.shapes.push(
-        shape("Spain", {}, [
-          [
-            [-5.60441, 36.01],
-            [-5.60449, 36.01],
-            [-4.4, 36.7],
-            [-3.7, 40.4],
-            [-5.60441, 36.01],
-          ],
-        ]),
-      );
-    });
+    const data = withSpain([
+      [
+        [-5.60441, 36.01],
+        [-5.60449, 36.01],
+        [-4.4, 36.7],
+        [-3.7, 40.4],
+        [-5.60441, 36.01],
+      ],
+    ]);
     expect(byName(await features(data), "Spain")?.geometry.coordinates).toEqual([
       [
         [-5.604, 36.01],
