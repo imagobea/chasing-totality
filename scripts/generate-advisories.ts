@@ -140,7 +140,7 @@ const ALIASES: Record<string, string[]> = {
   "pitcairn-island": ["Pitcairn Is."],
   "st-helena-ascension-and-tristan-da-cunha": ["Saint Helena"],
   "antarctica-british-antarctic-territory": ["Antarctica"],
-  "bonaire-st-eustatius-saba": ["Caribbean Netherlands"],
+  "bonaire-sint-eustatius-saba": ["Caribbean Netherlands"],
   "st-pierre-and-miquelon": ["St. Pierre and Miquelon"],
   "cook-islands-tokelau-and-niue": ["Cook Is.", "Tokelau", "Niue"], // one page, three shapes
   "st-lucia": ["Saint Lucia"],

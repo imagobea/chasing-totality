@@ -46,7 +46,7 @@ const EXCEPTIONS: [string, string, string[], string?, string[]?][] = [
     "Antarctica/British Antarctic Territory",
     ["Antarctica"],
   ],
-  ["bonaire-st-eustatius-saba", "Bonaire/St Eustatius/Saba", ["Caribbean Netherlands"]],
+  ["bonaire-sint-eustatius-saba", "Bonaire/Sint Eustatius/Saba", ["Caribbean Netherlands"]],
   ["st-pierre-and-miquelon", "St Pierre & Miquelon", ["St. Pierre and Miquelon"]],
   [
     "cook-islands-tokelau-and-niue",

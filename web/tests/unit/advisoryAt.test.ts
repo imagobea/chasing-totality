@@ -80,6 +80,9 @@ describe("advisoryAt", () => {
 
   it.each([
     ["no advice in Jerez, Spain, on the 2027 path", { lng: -6.137, lat: 36.686 }, "Spain", "none"],
+    ["Spain's page in Ceuta, not Morocco's", { lng: -5.316, lat: 35.889 }, "Spain", "none"],
+    // A coastal town the 1:50m shapes left in the sea
+    ["Spain's page in Tarifa, on the 2027 path", { lng: -5.607, lat: 36.014 }, "Spain", "none"],
     // The snapshot's Western Sahara is the strip east of the Berm; the west is in Morocco's shape
     [
       "advice for parts of Western Sahara, in Tifariti",
