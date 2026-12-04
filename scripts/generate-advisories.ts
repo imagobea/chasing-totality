@@ -265,14 +265,30 @@ async function fetchShapes(): Promise<NaturalEarthShape[]> {
   return features;
 }
 
-// Drops detail under SIMPLIFY_METRES, keeping every shape however small. Each border is simplified
-// once for both its neighbours, so no gap or overlap opens between them.
+// Drops detail under SIMPLIFY_METRES, keeping every island however small: mapshaper only keeps a
+// shape's largest island, so each island goes in on its own and the shape is put back together.
+// Each border is simplified once for both its neighbours, so no gap or overlap opens between them.
 async function simplifyShapes(shapes: NaturalEarthShape[]): Promise<NaturalEarthShape[]> {
   const output = await mapshaper.applyCommands(
-    `-i in.json -simplify interval=${SIMPLIFY_METRES} keep-shapes -o out.json -quiet`,
+    `-i in.json -explode -simplify interval=${SIMPLIFY_METRES} keep-shapes -o out.json -quiet`,
     { "in.json": { type: "FeatureCollection", features: shapes } },
   );
-  return (JSON.parse(String(output["out.json"])) as { features: NaturalEarthShape[] }).features;
+  const islands = (JSON.parse(String(output["out.json"])) as { features: NaturalEarthShape[] })
+    .features;
+
+  const byShape = new Map<number, Position[][][]>();
+  for (const { properties, geometry } of islands) {
+    const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+    byShape.set(properties.NE_ID, [...(byShape.get(properties.NE_ID) ?? []), ...polygons]);
+  }
+  return shapes.map((shape) => {
+    const polygons = byShape.get(shape.properties.NE_ID) ?? [];
+    const geometry: Geometry =
+      polygons.length === 1
+        ? { type: "Polygon", coordinates: polygons[0] }
+        : { type: "MultiPolygon", coordinates: polygons };
+    return { ...shape, geometry };
+  });
 }
 
 // Lowercase snake_case without accents: "St-Barthélemy" reads st_barthelemy

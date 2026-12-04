@@ -426,6 +426,33 @@ describe("generate-advisories", () => {
     ]);
   });
 
+  it("keeps every island of a shape however small", async () => {
+    const mainland: Position[] = [
+      [10, 40],
+      [11, 40],
+      [11, 41],
+      [10, 41],
+      [10, 40],
+    ];
+    const island: Position[] = [
+      [20, 40],
+      [20.003, 40],
+      [20.003, 40.003],
+      [20, 40.003],
+      [20, 40],
+    ];
+    const data = worldWith((w) => {
+      w.shapes = w.shapes.filter((s) => s.properties.NAME !== "Spain");
+      const spain = shape("Spain");
+      spain.geometry = { type: "MultiPolygon", coordinates: [[mainland], [island]] };
+      w.shapes.push(spain);
+    });
+    expect(byName(await features(data), "Spain")?.geometry.coordinates).toEqual([
+      [mainland],
+      [island],
+    ]);
+  });
+
   it("drops detail under about 1 km", async () => {
     const coast = [[10, 40], ...zigzag(11), [11, 41], [10, 41], [10, 40]] as Position[];
     const [ring] = byName(await features(withSpain([coast])), "Spain")?.geometry
