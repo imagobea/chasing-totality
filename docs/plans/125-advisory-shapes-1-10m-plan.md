@@ -57,6 +57,9 @@ The advisories snapshot draws the UK's travel advice on Natural Earth's 1:50m sh
   - CLS improves for reasons unrelated to this change, which keeps the score flat.
   - Possible improvements, cheapest first: show the credit before the data arrives, since its text never changes; cache the snapshot for repeat visits, which Lighthouse already flags; simplify more, at a cost in accuracy.
 
+- **Islands (code review):** first version of simplifying kept only each country's largest island, so Saba and 8 of Kiribati's islands lost their advice. Each island is now simplified on its own: Kiribati keeps 35 islands, the Marshall Islands 22, and the snapshot grows to 4.28 MB, 1.35 MB gzipped.
+- **Towns worldwide:** of the 34,258 towns with over 15,000 people, 652 gain advice and 172 lose it, a net gain of 480.
+
 ## Optional tooling
 
 No MCP needed.
