@@ -40,6 +40,22 @@ The advisories snapshot draws the UK's travel advice on Natural Earth's 1:50m sh
 - **2027 path:** Spain, Morocco, Western Sahara, Algeria, Tunisia, Libya, Egypt, Saudi Arabia, Yemen and Somalia keep the states they had.
 - **Left blank:** 42 shapes have no UK page. They're the UK and Crown Dependencies, the UK's base areas in Cyprus, the UN buffer zones and the Korean DMZ, the US base at Guantanamo Bay, disputed or unclaimed land (Bir Tawil, Siachen Glacier, Southern Patagonian Ice Field), and remote islands and reefs.
 - **FCDO renames:** since the last snapshot, the FCDO renamed four pages (Naoero, The Bahamas, Sint Maarten, Bonaire/Sint Eustatius/Saba). Only Bonaire's alias had to follow; the other three still match.
+- **Lighthouse:** one run each on the production build, in an incognito window, before and after.
+
+  | Metric                         | What it measures                                                      | Before  | After     |
+  | ------------------------------ | --------------------------------------------------------------------- | ------- | --------- |
+  | Performance                    | Overall score out of 100, from the five metrics below                 | 54      | 53        |
+  | FCP (First Contentful Paint)   | When the first text or image appears                                  | 0.7 s   | 0.8 s     |
+  | LCP (Largest Contentful Paint) | When the biggest element appears: here, the advisories licence credit | 2.1 s   | 2.9 s     |
+  | TBT (Total Blocking Time)      | How long the page is too busy to react while it loads                 | 750 ms  | 1,020 ms  |
+  | CLS (Cumulative Layout Shift)  | How much things jump around as the page loads (0 = nothing moves)     | 0.158   | 0.017     |
+  | SI (Speed Index)               | How quickly the screen fills in                                       | 1.5 s   | 1.5 s     |
+  | Advisories download            | The snapshot's compressed size                                        | 578 KiB | 1,305 KiB |
+  | Longest main-thread task       | The longest single stretch of work that freezes the page              | 685 ms  | 900 ms    |
+  - LCP is later because the credit only renders once the snapshot has loaded, and the download is more than twice as big.
+  - TBT is longer from parsing 4.2 MB of JSON instead of 1.8 MB.
+  - CLS improves for reasons unrelated to this change, which keeps the score flat.
+  - Possible improvements, cheapest first: show the credit before the data arrives, since its text never changes; cache the snapshot for repeat visits, which Lighthouse already flags; simplify more, at a cost in accuracy.
 
 ## Optional tooling
 
