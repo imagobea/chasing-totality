@@ -132,7 +132,8 @@ const STATES: Record<string, Exclude<State, "none">> = {
 };
 
 // Matching exceptions, keyed by FCDO slug, with shapes by Natural Earth NAME. Each one is checked
-// on every run, and a stale one stops it.
+// on every run, and a stale one stops it; a coverage alias without page text only has its shape
+// checked.
 
 // Shapes the page names differently
 const ALIASES: Record<string, string[]> = {
