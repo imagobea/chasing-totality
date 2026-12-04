@@ -61,7 +61,7 @@ const EXCEPTIONS: [string, string, string[], string?, string[]?][] = [
     "South Georgia and the South Sandwich Islands",
     ["S. Geo. and the Is."],
   ],
-  ["somalia", "Somalia", ["Somalia", "Somaliland"], "Somaliland"],
+  ["somalia", "Somalia", ["Somalia", "Somaliland", "Puntland"], "Somaliland"],
   ["cyprus", "Cyprus", ["Cyprus", "N. Cyprus"], "the north of Cyprus"],
   ["denmark", "Denmark", ["Denmark", "Faeroe Is."], "Faroe Islands"],
   [
@@ -75,8 +75,12 @@ const EXCEPTIONS: [string, string, string[], string?, string[]?][] = [
   ["italy", "Italy", ["Italy", "Vatican"], "Vatican"],
   ["papua-new-guinea", "Papua New Guinea", ["Papua New Guinea", "Bougainville"], "Bougainville"],
   ["norway", "Norway", ["Norway", "Svalbard Is."], "Svalbard"],
+  ["kazakhstan", "Kazakhstan", ["Kazakhstan", "Baikonur"], "Baikonur"],
+  ["iraq", "Iraq", ["Iraq", "Iraqi Kurdistan"], "Kurdistan Region"],
+  ["georgia", "Georgia", ["Georgia", "Adjara"]],
+  ["serbia", "Serbia", ["Serbia", "Vojvodina"]],
+  ["finland", "Finland", ["Finland", "Åland"]],
   ["kiribati", "Kiribati", ["Kiribati", "Christmas I."], "", ["Christmas Island"]],
-  ["gibraltar", "Gibraltar", []],
 ];
 // Natural Earth's long names, where the tests rely on them
 const LONG_NAMES: Record<string, string> = {
@@ -276,13 +280,6 @@ describe("generate-advisories", () => {
       /avoid_some_travel/,
     ],
     [
-      "a page known not to be drawn has an unknown alert status",
-      withPage("gibraltar", () =>
-        page("gibraltar", "Gibraltar", { alertStatus: ["avoid_some_travel"] }),
-      ),
-      /avoid_some_travel/,
-    ],
-    [
       "Natural Earth has no shapes",
       worldWith((w) => {
         w.shapes = [];
@@ -310,6 +307,13 @@ describe("generate-advisories", () => {
       /Tokelau/,
     ],
     [
+      "a coverage alias without text names a shape that no longer exists",
+      worldWith((w) => {
+        w.shapes = w.shapes.filter((s) => s.properties.NAME !== "Adjara");
+      }),
+      /Adjara/,
+    ],
+    [
       "an exception repeats a name match",
       worldWith((w) => {
         w.shapes = w.shapes.map((s) =>
@@ -327,11 +331,6 @@ describe("generate-advisories", () => {
       "a blocked synonym no longer matches",
       withPage("kiribati", () => page("kiribati", "Kiribati")),
       /Christmas/,
-    ],
-    [
-      "a page known not to be drawn now matches a shape",
-      worldWith((w) => w.shapes.push(shape("Gibraltar"))),
-      /gibraltar/,
     ],
     [
       "a shape is claimed by two pages",
@@ -464,11 +463,16 @@ describe("generate-advisories", () => {
     expect(byName(all, "Somaliland")?.properties.fcdo.country.slug).toBe("somalia");
   });
 
-  it("leaves out blocked synonyms, pages known not to be drawn and shapes with no page", async () => {
+  it("claims the shape a coverage alias without text names, though the page doesn't name it", async () => {
+    expect(byName(await features(world()), "Adjara")?.properties.match).toBe(
+      "coverage_alias__georgia__adjara",
+    );
+  });
+
+  it("leaves out blocked synonyms and shapes with no page", async () => {
     const all = await features(worldWith((w) => w.shapes.push(shape("England"))));
     expect(byName(all, "Christmas I.")).toBeUndefined();
     expect(byName(all, "England")).toBeUndefined();
-    expect(all.some((f) => f.properties.fcdo.country.slug === "gibraltar")).toBe(false);
   });
 
   // Snapshot
@@ -531,9 +535,9 @@ describe("generate-advisories", () => {
     await generate(worldWith((w) => w.shapes.push(shape("England"))));
     const [summary] = vi.mocked(console.log).mock.lastCall ?? [];
     expect(String(summary).split("\n")).toEqual([
-      expect.stringMatching(/^Pages: 22 scanned in \d+\.\d s, 1 known not drawn \(gibraltar\)$/),
-      "States per page: none 22",
-      "Shapes per match: alias 13, direct 10, coverage_alias 9",
+      expect.stringMatching(/^Pages: 26 scanned in \d+\.\d s$/),
+      "States per page: none 26",
+      "Shapes per match: alias 13, direct 15, coverage_alias 15",
       "Shapes with no page (2): Christmas I., England",
       expect.stringMatching(/^Wrote .*advisories\.geojson$/),
     ]);
