@@ -1,12 +1,12 @@
 // Generates data/advisories.geojson, the travel advisories the API serves: the UK FCDO's advice for
 // each country or territory, drawn on Natural Earth's shapes. The FCDO's index is the master list;
 // Natural Earth only supplies shapes. Any failure stops the run before anything is written, so a
-// broken source can't replace the committed snapshot. Decisions are in
-// docs/plans/082-advisory-sources-and-geometry-plan.md.
+// broken source can't replace the committed snapshot.
 //
 // Run: pnpm data:advisories
 
 import { writeFileSync } from "node:fs";
+import mapshaper from "mapshaper";
 
 // The FCDO fields we use from GOV.UK's Content API; the full schema is published in alphagov's
 // publishing-api repo (content_schemas/dist/formats/travel_advice)
@@ -48,7 +48,7 @@ export type NaturalEarthShape = {
 
 type State = "whole" | "parts" | "none";
 
-// How a shape was matched to a page, when not by name: see Matching exceptions in the plan
+// How a shape was matched to a page, when not by name: see the matching exceptions below
 type How = "synonym" | "alias" | "coverage_alias";
 
 type Match = { shape: NaturalEarthShape; page: FcdoPage; how: How | null };
@@ -86,7 +86,7 @@ const CONTENT_API = "https://www.gov.uk/api/content";
 const INDEX_PATH = "/foreign-travel-advice";
 const PAGE_URL = "https://www.gov.uk";
 const NATURAL_EARTH_COMMIT = "f1890d9f152c896d250a77557a5751a93d494776"; // tag v5.1.2
-const NATURAL_EARTH_URL = `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/${NATURAL_EARTH_COMMIT}/geojson/ne_50m_admin_0_map_units.geojson`;
+const NATURAL_EARTH_URL = `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/${NATURAL_EARTH_COMMIT}/geojson/ne_10m_admin_0_map_units.geojson`;
 // The details that each source contributes to the snapshot, for attribution
 const SOURCES: Record<string, string>[] = [
   {
@@ -118,7 +118,9 @@ const RETRYABLE = [429, 500, 502, 503, 504]; // any other status fails at once
 // Back to the start of the terminal line and clear it, for progress that overwrites itself
 const CLEAR_LINE = "\r\x1b[K";
 
-// 3 decimals is ~110 m, far finer than Natural Earth's 1:50m borders
+// Detail under ~1 km is dropped to keep the snapshot small; 1:10m's coastal towns still fall inside
+const SIMPLIFY_METRES = 1000;
+// 3 decimals is ~110 m, far finer than the simplified borders
 const COORDINATE_DECIMALS = 3;
 
 // FCDO alert_status values; "avoid all" and "all but essential" count as one level
@@ -129,39 +131,52 @@ const STATES: Record<string, Exclude<State, "none">> = {
   avoid_all_but_essential_travel_to_parts: "parts",
 };
 
-// Matching exceptions, keyed by FCDO slug, with shapes by Natural Earth NAME. See the plan's
-// table: each one is checked on every run, and a stale one stops it.
+// Matching exceptions, keyed by FCDO slug, with shapes by Natural Earth NAME. Each one is checked
+// on every run, and a stale one stops it; a coverage alias without page text only has its shape
+// checked.
+
+// Shapes the page names differently
 const ALIASES: Record<string, string[]> = {
   "myanmar": ["Myanmar"],
   "pitcairn-island": ["Pitcairn Is."],
   "st-helena-ascension-and-tristan-da-cunha": ["Saint Helena"],
   "antarctica-british-antarctic-territory": ["Antarctica"],
-  "bonaire-st-eustatius-saba": ["Caribbean Netherlands"],
+  "bonaire-sint-eustatius-saba": ["Caribbean Netherlands"],
   "st-pierre-and-miquelon": ["St. Pierre and Miquelon"],
-  "cook-islands-tokelau-and-niue": ["Cook Is.", "Tokelau", "Niue"],
+  "cook-islands-tokelau-and-niue": ["Cook Is.", "Tokelau", "Niue"], // one page, three shapes
   "st-lucia": ["Saint Lucia"],
   "st-vincent-and-the-grenadines": ["St. Vin. and Gren."],
   "cape-verde": ["Cabo Verde"],
   "south-georgia-and-south-sandwich-islands": ["S. Geo. and the Is."],
 };
-// Extra shapes a page covers, each with the text the page must still contain
-const COVERAGE_ALIASES: Record<string, { shape: string; mentions: string }[]> = {
-  "somalia": [{ shape: "Somaliland", mentions: "Somaliland" }],
-  "cyprus": [{ shape: "N. Cyprus", mentions: "north of Cyprus" }],
-  "denmark": [{ shape: "Faeroe Is.", mentions: "Faroe Islands" }],
+// Separate shapes a page also covers, each with the text the page must still contain. A part of a
+// country the page covers without naming it has no text to check, and says why instead.
+const COVERAGE_ALIASES: Record<
+  string,
+  ({ shape: string; mentions: string } | { shape: string; unnamed: string })[]
+> = {
+  "somalia": [
+    { shape: "Somaliland", mentions: "Somaliland" }, // self-governing, claimed by Somalia
+    { shape: "Puntland", unnamed: "a region of Somalia, which the page covers whole" },
+  ],
+  "cyprus": [{ shape: "N. Cyprus", mentions: "north of Cyprus" }], // self-governing, claimed by Cyprus
+  "denmark": [{ shape: "Faeroe Is.", mentions: "Faroe Islands" }], // a Danish dependency
   "usa": [
-    { shape: "U.S. Virgin Is.", mentions: "US Virgin Islands" },
+    { shape: "U.S. Virgin Is.", mentions: "US Virgin Islands" }, // US territories
     { shape: "N. Mariana Is.", mentions: "Northern Mariana Islands" },
   ],
-  "tanzania": [{ shape: "Zanzibar", mentions: "Zanzibar" }],
-  "italy": [{ shape: "Vatican", mentions: "Vatican" }],
-  "papua-new-guinea": [{ shape: "Bougainville", mentions: "Bougainville" }],
-  "norway": [{ shape: "Svalbard Is.", mentions: "Svalbard" }],
+  "tanzania": [{ shape: "Zanzibar", mentions: "Zanzibar" }], // a region of Tanzania
+  "italy": [{ shape: "Vatican", mentions: "Vatican" }], // an enclave in Rome
+  "papua-new-guinea": [{ shape: "Bougainville", mentions: "Bougainville" }], // a region of PNG
+  "norway": [{ shape: "Svalbard Is.", mentions: "Svalbard" }], // a Norwegian dependency
+  "kazakhstan": [{ shape: "Baikonur", mentions: "Baikonur" }], // leased to Russia by Kazakhstan
+  "iraq": [{ shape: "Iraqi Kurdistan", mentions: "Kurdistan Region" }], // a region of Iraq
+  "georgia": [{ shape: "Adjara", unnamed: "a region of Georgia, which the page covers whole" }],
+  "serbia": [{ shape: "Vojvodina", unnamed: "a province of Serbia, which the page covers whole" }],
+  "finland": [{ shape: "Åland", unnamed: "a region of Finland, which the page covers whole" }],
 };
 // Synonym matches to ignore: Kiribati's Christmas Island is Kiritimati, not Australia's island
 const BLOCKED: Record<string, string[]> = { kiribati: ["Christmas I."] };
-// Pages with no shape at 1:50m
-const KNOWN_NOT_DRAWN = ["gibraltar"];
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -229,7 +244,7 @@ async function fetchPages(): Promise<FcdoPage[]> {
       if (page.withdrawn_notice && Object.keys(page.withdrawn_notice).length) {
         throw new Error(`${path} is withdrawn`);
       }
-      // Checked here, not when drawn: a page with no shape would only be read after the write
+      // Checked here, not when drawn, so a bad status stops the run before the shapes download
       stateOf(page.details.alert_status);
       pages.push(page);
 
@@ -249,6 +264,32 @@ async function fetchShapes(): Promise<NaturalEarthShape[]> {
   const { features } = await fetchJson<{ features: NaturalEarthShape[] }>(NATURAL_EARTH_URL);
   if (!features?.length) throw new Error("Natural Earth has no shapes");
   return features;
+}
+
+// Drops detail under SIMPLIFY_METRES, keeping every island however small: mapshaper only keeps a
+// shape's largest island, so each island goes in on its own and the shape is put back together.
+// Each border is simplified once for both its neighbours, so no gap or overlap opens between them.
+async function simplifyShapes(shapes: NaturalEarthShape[]): Promise<NaturalEarthShape[]> {
+  const output = await mapshaper.applyCommands(
+    `-i in.json -explode -simplify interval=${SIMPLIFY_METRES} keep-shapes -o out.json -quiet`,
+    { "in.json": { type: "FeatureCollection", features: shapes } },
+  );
+  const islands = (JSON.parse(String(output["out.json"])) as { features: NaturalEarthShape[] })
+    .features;
+
+  const byShape = new Map<number, Position[][][]>();
+  for (const { properties, geometry } of islands) {
+    const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+    byShape.set(properties.NE_ID, [...(byShape.get(properties.NE_ID) ?? []), ...polygons]);
+  }
+  return shapes.map((shape) => {
+    const polygons = byShape.get(shape.properties.NE_ID) ?? [];
+    const geometry: Geometry =
+      polygons.length === 1
+        ? { type: "Polygon", coordinates: polygons[0] }
+        : { type: "MultiPolygon", coordinates: polygons };
+    return { ...shape, geometry };
+  });
 }
 
 // Lowercase snake_case without accents: "St-Barthélemy" reads st_barthelemy
@@ -288,7 +329,7 @@ function synonymShapes(page: FcdoPage, find: Find): NaturalEarthShape[] {
 }
 
 // The shapes a page's aliases and coverage aliases name. Fails if one has no shape, or if the page
-// no longer mentions a place it covers.
+// no longer mentions a place it covers by name.
 function exceptionShapes(page: FcdoPage, find: Find): { shape: NaturalEarthShape; how: How }[] {
   const { slug } = page.details.country;
   const named = (name: string) => {
@@ -302,18 +343,20 @@ function exceptionShapes(page: FcdoPage, find: Find): { shape: NaturalEarthShape
     how: "alias" as const,
   }));
 
-  // A coverage alias holds only while the page's text still names the place
+  // A coverage alias with text holds only while the page's text still names the place
   const text = page.details.parts.map((part) => part.body).join(" ");
-  const covered = (COVERAGE_ALIASES[slug] ?? []).map(({ shape, mentions }) => {
-    if (!text.includes(mentions)) throw new Error(`${slug} no longer mentions ${mentions}`);
-    return { shape: named(shape), how: "coverage_alias" as const };
+  const covered = (COVERAGE_ALIASES[slug] ?? []).map((alias) => {
+    if ("mentions" in alias && !text.includes(alias.mentions)) {
+      throw new Error(`${slug} no longer mentions ${alias.mentions}`);
+    }
+    return { shape: named(alias.shape), how: "coverage_alias" as const };
   });
 
   return [...aliased, ...covered];
 }
 
 // One page's shapes: its own, then its synonyms', then its exceptions'. Fails on an exception that
-// repeats a match, or on a page with no shape that isn't known not to be drawn.
+// repeats a match, or on a page with no shape.
 function matchPage(page: FcdoPage, shapes: NaturalEarthShape[], find: Find): Match[] {
   const { name, slug } = page.details.country;
   const matches: Match[] = [];
@@ -337,9 +380,7 @@ function matchPage(page: FcdoPage, shapes: NaturalEarthShape[], find: Find): Mat
     matches.push({ shape, page, how });
   }
 
-  const notDrawn = KNOWN_NOT_DRAWN.includes(slug);
-  if (!matches.length && !notDrawn) throw new Error(`${slug} (${name}) matches no shape`);
-  if (matches.length && notDrawn) throw new Error(`${slug} is known not drawn, but has a shape`);
+  if (!matches.length) throw new Error(`${slug} (${name}) matches no shape`);
   return matches;
 }
 
@@ -367,7 +408,7 @@ function shapeFinder(shapes: NaturalEarthShape[]): Find {
 function matchShapes(pages: FcdoPage[], shapes: NaturalEarthShape[]): Match[] {
   const slugs = new Set(pages.map((page) => page.details.country.slug));
   const excepted = [ALIASES, COVERAGE_ALIASES, BLOCKED].flatMap(Object.keys);
-  for (const slug of [...excepted, ...KNOWN_NOT_DRAWN]) {
+  for (const slug of excepted) {
     if (!slugs.has(slug)) throw new Error(`Exception for ${slug}, which has no page`);
   }
 
@@ -467,7 +508,7 @@ function runSummary(
   const noPage = shapes.filter((shape) => !matched.has(shape)).map((s) => s.properties.NAME);
 
   return [
-    `Pages: ${pages.length} scanned in ${seconds.toFixed(1)} s, ${KNOWN_NOT_DRAWN.length} known not drawn (${KNOWN_NOT_DRAWN.join(", ")})`,
+    `Pages: ${pages.length} scanned in ${seconds.toFixed(1)} s`,
     `States per page: ${count(pages, (page) => stateOf(page.details.alert_status))}`,
     `Shapes per match: ${count(matches, (match) => match.how ?? "direct")}`,
     `Shapes with no page (${noPage.length}): ${noPage.sort().join(", ")}`,
@@ -484,15 +525,18 @@ async function main() {
   const shapes = await fetchShapes();
   const seconds = (performance.now() - started) / 1000;
 
-  // Step 3: match each page to its shapes
-  const matches = matchShapes(pages, shapes);
+  // Step 3: simplify the shapes
+  const simplified = await simplifyShapes(shapes);
 
-  // Step 4: build the snapshot, with each shape's state and rounded coordinates
+  // Step 4: match each page to its shapes
+  const matches = matchShapes(pages, simplified);
+
+  // Step 5: build the snapshot, with each shape's state and rounded coordinates
   const snapshot = toAdvisoriesGeoJson(matches, retrieved);
 
-  // Step 5: write the snapshot over the committed one, then report the run for review
+  // Step 6: write the snapshot over the committed one, then report the run for review
   writeFileSync(OUTPUT, `${JSON.stringify(snapshot)}\n`);
-  console.log(`${runSummary(pages, shapes, matches, seconds)}\nWrote ${OUTPUT.pathname}`);
+  console.log(`${runSummary(pages, simplified, matches, seconds)}\nWrote ${OUTPUT.pathname}`);
 }
 
 await main();
