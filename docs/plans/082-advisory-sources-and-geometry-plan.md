@@ -41,6 +41,8 @@ Part of #32, builds on #33 (airports). Travel advisories need an official, regul
 
 ### Matching exceptions
 
+Superseded: the exceptions and their reasons now live in the script (#125). The table below is kept as it was decided.
+
 | UK entry                                     | Natural Earth                                               | Why                              | Handling        |
 | -------------------------------------------- | ----------------------------------------------------------- | -------------------------------- | --------------- |
 | Myanmar (Burma)                              | Myanmar                                                     | Name differs                     | Alias           |

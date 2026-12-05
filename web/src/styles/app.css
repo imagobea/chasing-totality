@@ -36,6 +36,8 @@ body {
 }
 
 .logo {
+  /* The width and height attributes reserve space before the image loads; CSS sets the size */
+  width: auto;
   height: var(--text-lg);
 }
 
@@ -251,6 +253,142 @@ body {
 .limit-line {
   width: var(--space-4);
   border-top: var(--path-limit-width) solid var(--color-path-limit);
+}
+
+/* The selected point's data, over the map's top-right corner, scrolling when taller than it */
+.spot-panel {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  width: min(var(--spot-panel-width), calc(100% - 2 * var(--space-4)));
+  max-height: calc(100% - 2 * var(--space-4));
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+/* The place on the left, the close button in the corner */
+.spot-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.spot-header p {
+  margin: 0;
+}
+
+.spot-name {
+  margin: var(--space-1) 0;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: normal;
+}
+
+.spot-region,
+.spot-coordinates {
+  color: var(--color-text-muted);
+}
+
+.spot-close {
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  border: var(--border-width) solid var(--color-control-border);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+.spot-note,
+.spot-source {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.spot-source a {
+  color: inherit;
+}
+
+.spot-source a:hover {
+  color: var(--color-text);
+}
+
+/* A section of the spot's data, under a divider */
+.spot-section {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--color-divider);
+}
+
+.spot-section-name {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: normal;
+}
+
+.spot-line {
+  margin: 0 0 var(--space-2);
+}
+
+.spot-muted {
+  color: var(--color-text-muted);
+}
+
+/* A link that leaves for the full source, drawn like the panel's buttons across the panel's width,
+so it stands apart from the source lines; still a link, since it navigates */
+.spot-action {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  margin: 0 0 var(--space-3);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-control-border);
+  border-radius: var(--radius);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+/* Opens in a new tab, in the link's own colour */
+.spot-action-icon {
+  width: var(--space-3);
+  height: var(--space-3);
+  background: currentColor;
+  mask: url("../assets/external.svg") center / contain no-repeat;
+}
+
+.spot-action:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.spot-rating {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  letter-spacing: var(--tracking-kicker);
+}
+
+.spot-rating-dot {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: 50%;
+  background: var(--color-status-ok);
+}
+
+.spot-rating[data-state="parts"] .spot-rating-dot {
+  background: var(--color-advisory-caution);
+}
+
+.spot-rating[data-state="whole"] .spot-rating-dot {
+  background: var(--color-advisory);
 }
 
 .status-bar {

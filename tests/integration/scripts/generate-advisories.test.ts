@@ -46,7 +46,7 @@ const EXCEPTIONS: [string, string, string[], string?, string[]?][] = [
     "Antarctica/British Antarctic Territory",
     ["Antarctica"],
   ],
-  ["bonaire-st-eustatius-saba", "Bonaire/St Eustatius/Saba", ["Caribbean Netherlands"]],
+  ["bonaire-sint-eustatius-saba", "Bonaire/Sint Eustatius/Saba", ["Caribbean Netherlands"]],
   ["st-pierre-and-miquelon", "St Pierre & Miquelon", ["St. Pierre and Miquelon"]],
   [
     "cook-islands-tokelau-and-niue",
@@ -61,7 +61,7 @@ const EXCEPTIONS: [string, string, string[], string?, string[]?][] = [
     "South Georgia and the South Sandwich Islands",
     ["S. Geo. and the Is."],
   ],
-  ["somalia", "Somalia", ["Somalia", "Somaliland"], "Somaliland"],
+  ["somalia", "Somalia", ["Somalia", "Somaliland", "Puntland"], "Somaliland"],
   ["cyprus", "Cyprus", ["Cyprus", "N. Cyprus"], "the north of Cyprus"],
   ["denmark", "Denmark", ["Denmark", "Faeroe Is."], "Faroe Islands"],
   [
@@ -75,8 +75,12 @@ const EXCEPTIONS: [string, string, string[], string?, string[]?][] = [
   ["italy", "Italy", ["Italy", "Vatican"], "Vatican"],
   ["papua-new-guinea", "Papua New Guinea", ["Papua New Guinea", "Bougainville"], "Bougainville"],
   ["norway", "Norway", ["Norway", "Svalbard Is."], "Svalbard"],
+  ["kazakhstan", "Kazakhstan", ["Kazakhstan", "Baikonur"], "Baikonur"],
+  ["iraq", "Iraq", ["Iraq", "Iraqi Kurdistan"], "Kurdistan Region"],
+  ["georgia", "Georgia", ["Georgia", "Adjara"]],
+  ["serbia", "Serbia", ["Serbia", "Vojvodina"]],
+  ["finland", "Finland", ["Finland", "Åland"]],
   ["kiribati", "Kiribati", ["Kiribati", "Christmas I."], "", ["Christmas Island"]],
-  ["gibraltar", "Gibraltar", []],
 ];
 // Natural Earth's long names, where the tests rely on them
 const LONG_NAMES: Record<string, string> = {
@@ -214,6 +218,20 @@ function worldWith(edit: (data: World) => void): World {
   return data;
 }
 
+// A fresh world with Spain drawn as given
+function withSpain(coordinates: Position[][]): World {
+  return worldWith((w) => {
+    w.shapes = w.shapes.filter((s) => s.properties.NAME !== "Spain");
+    w.shapes.push(shape("Spain", {}, coordinates));
+  });
+}
+
+// A border north from 40° N with a point every ~1.1 km, ~220 m either side of the longitude: detail
+// the simplification drops
+function zigzag(lon: number): Position[] {
+  return Array.from({ length: 99 }, (_, i) => [lon + (i % 2 ? -0.002 : 0.002), 40 + (i + 1) / 100]);
+}
+
 // A fresh world with one page changed
 function withPage(slug: string, change: (p: Page) => Page): World {
   return worldWith((data) => {
@@ -276,13 +294,6 @@ describe("generate-advisories", () => {
       /avoid_some_travel/,
     ],
     [
-      "a page known not to be drawn has an unknown alert status",
-      withPage("gibraltar", () =>
-        page("gibraltar", "Gibraltar", { alertStatus: ["avoid_some_travel"] }),
-      ),
-      /avoid_some_travel/,
-    ],
-    [
       "Natural Earth has no shapes",
       worldWith((w) => {
         w.shapes = [];
@@ -310,6 +321,13 @@ describe("generate-advisories", () => {
       /Tokelau/,
     ],
     [
+      "a coverage alias without text names a shape that no longer exists",
+      worldWith((w) => {
+        w.shapes = w.shapes.filter((s) => s.properties.NAME !== "Adjara");
+      }),
+      /Adjara/,
+    ],
+    [
       "an exception repeats a name match",
       worldWith((w) => {
         w.shapes = w.shapes.map((s) =>
@@ -329,30 +347,20 @@ describe("generate-advisories", () => {
       /Christmas/,
     ],
     [
-      "a page known not to be drawn now matches a shape",
-      worldWith((w) => w.shapes.push(shape("Gibraltar"))),
-      /gibraltar/,
-    ],
-    [
       "a shape is claimed by two pages",
       worldWith((w) => w.pages.push(page("somaliland", "Somaliland"))),
       /claimed/,
     ],
     [
       "a ring collapses once rounded",
-      worldWith((w) => {
-        w.shapes = w.shapes.filter((s) => s.properties.NAME !== "Spain");
-        w.shapes.push(
-          shape("Spain", {}, [
-            [
-              [0, 0],
-              [0.0001, 0],
-              [0.0001, 0.0001],
-              [0, 0],
-            ],
-          ]),
-        );
-      }),
+      withSpain([
+        [
+          [0, 0],
+          [0.0001, 0],
+          [0.0001, 0.0001],
+          [0, 0],
+        ],
+      ]),
       /collapses/,
     ],
   ])("fails when %s", async (_, data, error) => {
@@ -402,6 +410,80 @@ describe("generate-advisories", () => {
   ])("reads %j as %s", async (alertStatus, state) => {
     const all = await features(withPage("spain", () => page("spain", "Spain", { alertStatus })));
     expect(byName(all, "Spain")?.properties.state).toBe(state);
+  });
+
+  // Simplification
+  it("keeps a shape however small", async () => {
+    const square: Position[] = [
+      [20, 40],
+      [20.003, 40],
+      [20.003, 40.003],
+      [20, 40.003],
+      [20, 40],
+    ];
+    expect(byName(await features(withSpain([square])), "Spain")?.geometry.coordinates).toEqual([
+      square,
+    ]);
+  });
+
+  it("keeps every island of a shape however small", async () => {
+    const mainland: Position[] = [
+      [10, 40],
+      [11, 40],
+      [11, 41],
+      [10, 41],
+      [10, 40],
+    ];
+    const island: Position[] = [
+      [20, 40],
+      [20.003, 40],
+      [20.003, 40.003],
+      [20, 40.003],
+      [20, 40],
+    ];
+    const data = worldWith((w) => {
+      w.shapes = w.shapes.filter((s) => s.properties.NAME !== "Spain");
+      const spain = shape("Spain");
+      spain.geometry = { type: "MultiPolygon", coordinates: [[mainland], [island]] };
+      w.shapes.push(spain);
+    });
+    expect(byName(await features(data), "Spain")?.geometry.coordinates).toEqual([
+      [mainland],
+      [island],
+    ]);
+  });
+
+  it("drops detail under about 1 km", async () => {
+    const coast = [[10, 40], ...zigzag(11), [11, 41], [10, 41], [10, 40]] as Position[];
+    const [ring] = byName(await features(withSpain([coast])), "Spain")?.geometry
+      .coordinates as Position[][];
+    expect(ring.length).toBeLessThan(10);
+  });
+
+  it("simplifies a shared border once, so both neighbours keep the same points on it", async () => {
+    // Spain's ring starts partway along the border, Portugal's at its end: simplified apart, the
+    // two would keep different points
+    const border = zigzag(11);
+    const data = worldWith((w) => {
+      w.shapes = w.shapes.filter((s) => s.properties.NAME !== "Spain");
+      w.pages.push(page("portugal", "Portugal"));
+      w.shapes.push(
+        shape("Spain", {}, [
+          [...border.slice(32), [11, 41], [10, 41], [10, 40], [11, 40], ...border.slice(0, 33)],
+        ]),
+        shape("Portugal", {}, [
+          [[11, 40], [12, 40], [12, 41], [11, 41], ...border.toReversed(), [11, 40]],
+        ]),
+      );
+    });
+    const all = await features(data);
+    // The points within half a degree of the border, once each and sorted
+    const onBorder = (name: string) => {
+      const [ring] = byName(all, name)?.geometry.coordinates as Position[][];
+      const points = ring.filter(([lon]) => Math.abs(lon - 11) < 0.5).map(String);
+      return [...new Set(points)].sort();
+    };
+    expect(onBorder("Spain")).toEqual(onBorder("Portugal"));
   });
 
   // Matching
@@ -464,29 +546,29 @@ describe("generate-advisories", () => {
     expect(byName(all, "Somaliland")?.properties.fcdo.country.slug).toBe("somalia");
   });
 
-  it("leaves out blocked synonyms, pages known not to be drawn and shapes with no page", async () => {
+  it("claims the shape a coverage alias without text names, though the page doesn't name it", async () => {
+    expect(byName(await features(world()), "Adjara")?.properties.match).toBe(
+      "coverage_alias__georgia__adjara",
+    );
+  });
+
+  it("leaves out blocked synonyms and shapes with no page", async () => {
     const all = await features(worldWith((w) => w.shapes.push(shape("England"))));
     expect(byName(all, "Christmas I.")).toBeUndefined();
     expect(byName(all, "England")).toBeUndefined();
-    expect(all.some((f) => f.properties.fcdo.country.slug === "gibraltar")).toBe(false);
   });
 
   // Snapshot
   it("rounds coordinates to 3 decimals and drops repeated points", async () => {
-    const data = worldWith((w) => {
-      w.shapes = w.shapes.filter((s) => s.properties.NAME !== "Spain");
-      w.shapes.push(
-        shape("Spain", {}, [
-          [
-            [-5.60441, 36.01],
-            [-5.60449, 36.01],
-            [-4.4, 36.7],
-            [-3.7, 40.4],
-            [-5.60441, 36.01],
-          ],
-        ]),
-      );
-    });
+    const data = withSpain([
+      [
+        [-5.60441, 36.01],
+        [-5.60449, 36.01],
+        [-4.4, 36.7],
+        [-3.7, 40.4],
+        [-5.60441, 36.01],
+      ],
+    ]);
     expect(byName(await features(data), "Spain")?.geometry.coordinates).toEqual([
       [
         [-5.604, 36.01],
@@ -531,9 +613,9 @@ describe("generate-advisories", () => {
     await generate(worldWith((w) => w.shapes.push(shape("England"))));
     const [summary] = vi.mocked(console.log).mock.lastCall ?? [];
     expect(String(summary).split("\n")).toEqual([
-      expect.stringMatching(/^Pages: 22 scanned in \d+\.\d s, 1 known not drawn \(gibraltar\)$/),
-      "States per page: none 22",
-      "Shapes per match: alias 13, direct 10, coverage_alias 9",
+      expect.stringMatching(/^Pages: 26 scanned in \d+\.\d s$/),
+      "States per page: none 26",
+      "Shapes per match: alias 13, direct 15, coverage_alias 15",
       "Shapes with no page (2): Christmas I., England",
       expect.stringMatching(/^Wrote .*advisories\.geojson$/),
     ]);

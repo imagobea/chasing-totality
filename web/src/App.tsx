@@ -4,10 +4,12 @@ import { fetchAirports, type Airports } from "./api/airports.js";
 import { type Eclipse, fetchEclipses, fetchIsolines, type Isolines } from "./api/eclipses.js";
 import { AppHeader } from "./components/AppHeader.js";
 import { LayersPanel } from "./components/LayersPanel.js";
+import { SpotAdvisory } from "./components/SpotAdvisory.js";
+import { SpotPanel } from "./components/SpotPanel.js";
 import { StatusBar } from "./components/StatusBar.js";
 import { EclipseMap } from "./map/EclipseMap.js";
 import { createMapStatusStore } from "./map/mapStatus.js";
-import { firstUpcomingEclipse, isPast } from "./utils.js";
+import { type Coordinates, firstUpcomingEclipse, isPast } from "./utils.js";
 
 export function App() {
   // The eclipses that have data, earliest first
@@ -21,6 +23,12 @@ export function App() {
   const [airports, setAirports] = useState<Airports | null>(null);
   // Every place's travel advisory, null until they arrive or when they can't be fetched
   const [advisories, setAdvisories] = useState<Advisories | null>(null);
+  // Whether the advisories failed to load, so the spot panel can tell it from still loading
+  const [advisoriesFailed, setAdvisoriesFailed] = useState(false);
+  // The point clicked on the map, null until one is or once the panel closes
+  const [spot, setSpot] = useState<Coordinates | null>(null);
+  // Clicks on the map so far, so each one, even on the same point, opens a fresh panel
+  const [clicks, setClicks] = useState(0);
   // The cursor and zoom the map reports, one store for the app's lifetime
   const [mapStatus] = useState(createMapStatusStore);
   const attributionRef = useRef<HTMLDivElement>(null);
@@ -60,7 +68,9 @@ export function App() {
       })
       // The map shows no advisories; a cancel isn't a failure
       .catch((error) => {
-        if (!signal.aborted) console.warn("Advisories not shown", error);
+        if (signal.aborted) return;
+        console.warn("Advisories not shown", error);
+        setAdvisoriesFailed(true);
       });
     return () => controller.abort();
   }, []);
@@ -124,10 +134,26 @@ export function App() {
           airports={airports}
           advisories={advisories}
           showAdvisories={!past}
+          spot={spot}
+          onSelect={(point) => {
+            setSpot(point);
+            setClicks((count) => count + 1);
+          }}
           mapStatus={mapStatus}
           attributionRef={attributionRef}
         />
         <LayersPanel airports={airports} advisories={advisories} showTravelLayers={!past} />
+        {/* Keyed by the click, so each one starts the panel afresh */}
+        {spot && (
+          <SpotPanel key={clicks} point={spot} onClose={() => setSpot(null)}>
+            <SpotAdvisory
+              point={spot}
+              advisories={advisories}
+              failed={advisoriesFailed}
+              showAdvisories={!past}
+            />
+          </SpotPanel>
+        )}
       </main>
       <StatusBar mapStatus={mapStatus} attributionRef={attributionRef} />
     </div>
