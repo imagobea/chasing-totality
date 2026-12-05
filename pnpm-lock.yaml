@@ -77,8 +77,8 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@maplibre/maplibre-gl-style-spec':
-        specifier: ^26.4.4
-        version: 26.4.4
+        specifier: ^26.11.0
+        version: 26.11.0
       '@testing-library/dom':
         specifier: ^10.4.2
         version: 10.4.2
@@ -679,10 +679,6 @@ packages:
 
   '@maplibre/maplibre-gl-style-spec@26.11.0':
     resolution: {integrity: sha512-MQMBqOkmVm7fLLun2l/bwOv9bURkvyEVISo/OYleb9/nsnfjQ6gs29isysARt5FK/k9RFM4SmH4eMTUQGlv0Pw==}
-    hasBin: true
-
-  '@maplibre/maplibre-gl-style-spec@26.4.4':
-    resolution: {integrity: sha512-hG4RZR4PBd/+6A3ODdZ3AnQRF106ZQk1y3bhwDg8bH/A4Oz2tnRUJVVWs9BZa6gXZ1d3UKe89C+Mm+olGBELvA==}
     hasBin: true
 
   '@maplibre/mlt@1.4.0':
@@ -3277,15 +3273,6 @@ snapshots:
       kdbush: 4.1.0
 
   '@maplibre/maplibre-gl-style-spec@26.11.0':
-    dependencies:
-      '@mapbox/jsonlint-lines-primitives': 2.0.3
-      '@mapbox/unitbezier': 1.0.0
-      json-stringify-pretty-compact: 4.0.0
-      minimist: 1.2.8
-      quickselect: 3.0.0
-      tinyqueue: 3.0.0
-
-  '@maplibre/maplibre-gl-style-spec@26.4.4':
     dependencies:
       '@mapbox/jsonlint-lines-primitives': 2.0.3
       '@mapbox/unitbezier': 1.0.0
