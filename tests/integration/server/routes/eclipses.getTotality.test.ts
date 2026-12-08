@@ -5,7 +5,12 @@ import { buildApp } from "../../../../src/server/app.js";
 import { acrossLimit } from "../../../helpers/geo.js";
 import { EDGE_POINT_QUERIES, INVALID_POINT_QUERIES } from "../../../helpers/server.js";
 
-type Totality = { start: string; end: string; durationSeconds: number } | null;
+type Totality = {
+  start: string;
+  end: string;
+  durationSeconds: number;
+  sunAltitude: number;
+} | null;
 
 // NASA's 2027 table, for points by its northern limit at 08:48 UT, in S Spain
 const NASA_2027 = parseNasaPath(
@@ -70,11 +75,14 @@ describe("GET /eclipses/:date/totality", () => {
     expect(await totality("2026-08-12", pastNorthernLimit(-5))).toBeNull();
   });
 
-  it("answers times on the eclipse's date to the second, and the duration to 0.1 s", async () => {
+  it("answers times on the eclipse's date to the second, the duration to 0.1 s and the Sun's altitude to 0.1°", async () => {
     const answer = await totality("2027-08-02", pastNorthernLimit(-5));
-    expect(answer?.start).toMatch(/^2027-08-02T\d\d:\d\d:\d\d\.000Z$/);
-    expect(answer?.end).toMatch(/^2027-08-02T\d\d:\d\d:\d\d\.000Z$/);
-    expect(Number.isInteger((answer?.durationSeconds ?? 0.05) * 10)).toBe(true);
+    if (!answer) throw new Error("No totality");
+    const toTenth = (value: number) => Math.round(value * 10) / 10;
+    expect(answer.start).toMatch(/^2027-08-02T\d\d:\d\d:\d\d\.000Z$/);
+    expect(answer.end).toMatch(/^2027-08-02T\d\d:\d\d:\d\d\.000Z$/);
+    expect(answer.durationSeconds).toBe(toTenth(answer.durationSeconds));
+    expect(answer.sunAltitude).toBe(toTenth(answer.sunAltitude));
   });
 
   // Smoke test on NASA's 2027 table: at the limit, totality lasts an instant at the row's time
@@ -88,6 +96,14 @@ describe("GET /eclipses/:date/totality", () => {
     expect(answer.durationSeconds).toBeGreaterThan(0);
     expect(answer.durationSeconds).toBeLessThan(293.8);
     expect(Math.abs((end - start) / 1000 - answer.durationSeconds)).toBeLessThanOrEqual(1);
+  });
+
+  // NASA gives the Sun's altitude on the central line in whole degrees: 39° at 08:48
+  it("answers the Sun's altitude on NASA's central line at 08:48 UT within 1° of its 39°", async () => {
+    const central = NASA_2027.rows.find((row) => row.time === ROW_TIME)?.central;
+    if (!central) throw new Error(`No ${ROW_TIME} row`);
+    const answer = await totality("2027-08-02", central);
+    expect(Math.abs((answer?.sunAltitude ?? 0) - 39)).toBeLessThanOrEqual(1);
   });
 
   it("answers no totality 5 km outside NASA's northern limit in S Spain", async () => {

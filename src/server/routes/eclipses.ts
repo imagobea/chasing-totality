@@ -19,10 +19,10 @@ function utcTime(date: string, hours: number) {
   return new Date(Date.parse(`${date}T00:00:00Z`) + Math.round(hours * 3600) * 1000).toISOString();
 }
 
-// When totality starts and ends at the point, at sea level, and how long it lasts to 0.1 s as NASA
-// gives it; null outside the path
+// When totality starts and ends at the point, at sea level, how long it lasts to 0.1 s as NASA
+// gives it, and the Sun's altitude at mid-eclipse to 0.1°; null outside the path
 function totalityAt(date: string, elements: BesselianElements, lat: number, lon: number) {
-  const { type, c2, c3, durationSeconds } = localCircumstances(elements, {
+  const { type, c2, c3, durationSeconds, sunAltitude } = localCircumstances(elements, {
     latitude: lat,
     longitude: lon,
     altitudeMeters: 0,
@@ -32,6 +32,7 @@ function totalityAt(date: string, elements: BesselianElements, lat: number, lon:
     start: utcTime(date, c2),
     end: utcTime(date, c3),
     durationSeconds: Math.round(durationSeconds * 10) / 10,
+    sunAltitude: Math.round(sunAltitude * 10) / 10,
   };
 }
 
