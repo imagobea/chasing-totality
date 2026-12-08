@@ -17,6 +17,8 @@ describe("buildApp", () => {
 
   it.each([
     ["eclipse data folder", "isolines"],
+    ["NASA path tables folder", "nasa-paths"],
+    ["NASA path table for an eclipse with isolines", "nasa-paths/2027-08-02.txt"],
     ["airports file", "airports.geojson"],
     ["advisories file", "advisories.geojson"],
   ])("doesn't get ready when the %s is missing", async (_, name) => {

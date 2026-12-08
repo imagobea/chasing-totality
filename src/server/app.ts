@@ -11,8 +11,8 @@ import { dataPlugin } from "./dataPlugin.js";
 type AppOptions = {
   // Off when not given, so tests stay silent
   logger?: FastifyServerOptions["logger"];
-  // The data folder: isolines/<date>.geojson, one per eclipse, airports.geojson and
-  // advisories.geojson
+  // The data folder: isolines/<date>.geojson and nasa-paths/<date>.txt, one per eclipse,
+  // airports.geojson and advisories.geojson
   dataDir?: string;
   // Overrides for the Nominatim client, so tests can shorten its waits
   nominatim?: Partial<NominatimOptions>;
