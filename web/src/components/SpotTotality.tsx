@@ -34,6 +34,8 @@ export function SpotTotality({ date, point }: SpotTotalityProps) {
   }, [date, point]);
 
   const totality = lookup.status === "done" ? lookup.answer.totality : null;
+  // The share of the eclipse's longest totality, as a whole percentage; 0 when there is none
+  const percent = Math.round((totality?.shareOfLongest ?? 0) * 100);
   // Why there's no totality to show, in the order it applies
   const note =
     date === null
@@ -52,6 +54,20 @@ export function SpotTotality({ date, point }: SpotTotalityProps) {
       {totality ? (
         <>
           <p className="spot-figure">{formatDuration(totality.durationSeconds)}</p>
+          {/* The bar's fill is the share; the caption repeats it in words */}
+          <div
+            className="spot-bar"
+            role="meter"
+            aria-label="Share of the eclipse's longest totality"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+          >
+            <div className="spot-bar-fill" style={{ width: `${percent}%` }} />
+          </div>
+          <p className="spot-caption">
+            {percent}% of max ({formatDuration(totality.longestSeconds)})
+          </p>
           <p className="spot-line">
             From {formatUtcTime(totality.start)} to {formatUtcTime(totality.end)} UTC
           </p>

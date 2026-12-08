@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Totality } from "../../../src/api/eclipses.js";
 import { SpotTotality } from "../../../src/components/SpotTotality.js";
@@ -58,6 +58,16 @@ describe("SpotTotality", () => {
     mockApi(found(TOTALITY));
     const section = show();
     await waitFor(() => expect(section.textContent).toContain("1m 20s"));
+  });
+
+  it("shows its share of the eclipse's longest totality as a bar and a caption", async () => {
+    mockApi(found(TOTALITY));
+    const section = show();
+    await waitFor(() => expect(section.textContent).toContain("21% of max (6m 23s)"));
+    const bar = within(section).getByRole("meter", {
+      name: "Share of the eclipse's longest totality",
+    });
+    expect(bar.getAttribute("aria-valuenow")).toBe("21");
   });
 
   it("shows when totality starts and ends at the point, in UTC", async () => {
