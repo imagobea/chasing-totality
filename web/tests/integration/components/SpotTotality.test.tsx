@@ -66,6 +66,12 @@ describe("SpotTotality", () => {
     await waitFor(() => expect(section.textContent).toContain("From 08:47:15 to 08:48:35 UTC"));
   });
 
+  it("shows the Sun's altitude during totality, to the whole degree", async () => {
+    mockApi(found(TOTALITY));
+    const section = show();
+    await waitFor(() => expect(section.textContent).toContain("Sun altitude 38°"));
+  });
+
   it("says there's no totality outside the path", async () => {
     mockApi(found(null));
     const section = show();

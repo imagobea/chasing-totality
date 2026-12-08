@@ -55,6 +55,8 @@ export function SpotTotality({ date, point }: SpotTotalityProps) {
           <p className="spot-line">
             From {formatUtcTime(totality.start)} to {formatUtcTime(totality.end)} UTC
           </p>
+          {/* At mid-eclipse, which falls mid-totality, to the whole degree */}
+          <p className="spot-line">Sun altitude {Math.round(totality.sunAltitude)}°</p>
         </>
       ) : (
         <p className="spot-line spot-muted">{note}</p>
