@@ -623,6 +623,19 @@ describe("App", () => {
     expect(mapMarked()).toBe("");
   });
 
+  it("closes the spot panel and clears the mark when another eclipse is picked, cancelling its lookup", async () => {
+    mockApi(async () => eclipseList("2027-08-02", "2028-07-22"), {
+      place: (_point, signal) => pendingUntilAborted(signal),
+    });
+    render(<App />);
+    await waitFor(() => expect(picker().value).toBe("2027-08-02"));
+    fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
+    fireEvent.change(picker(), { target: { value: "2028-07-22" } });
+    expect(spotPanel()).toBeNull();
+    expect(mapMarked()).toBe("");
+    expect(signalOf("/api/place?lat=36.778&lon=-6.352")?.aborted).toBe(true);
+  });
+
   it("shows the UK advice for the clicked point in the spot panel once the advisories arrive", async () => {
     let answer: (response: unknown) => void = () => {};
     mockApi(async () => eclipseList("2027-08-02"), {
@@ -653,9 +666,8 @@ describe("App", () => {
     });
     render(<App />);
     await waitFor(() => expect(mapAdvisories()).toBe("whole,parts,none"));
-    fireEvent.click(screen.getByRole("button", { name: "Click Place 1" }));
-    expect(spotAdvisory().textContent).toContain("UK advice for Place 1");
     fireEvent.change(picker(), { target: { value: "2026-08-12" } });
+    fireEvent.click(screen.getByRole("button", { name: "Click Place 1" }));
     expect(spotAdvisory().textContent).toContain(
       "Travel advisories aren’t shown for past eclipses.",
     );

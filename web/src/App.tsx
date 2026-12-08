@@ -124,9 +124,16 @@ export function App() {
 
   const dates = eclipses.map(({ date }) => date);
 
+  // Another eclipse closes the spot panel, cancelling its requests, since its data was for the
+  // previous one
+  function changeDate(next: string) {
+    setDate(next);
+    setSpot(null);
+  }
+
   return (
     <div className="app">
-      <AppHeader dates={dates} date={date} onDateChange={setDate} />
+      <AppHeader dates={dates} date={date} onDateChange={changeDate} />
       <main className="map-stage">
         <EclipseMap
           bbox={bbox}
