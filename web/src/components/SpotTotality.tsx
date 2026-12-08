@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchTotality, type TotalityAnswer } from "../api/eclipses.js";
-import { type Coordinates, formatDuration } from "../utils.js";
+import { type Coordinates, formatDuration, formatUtcTime } from "../utils.js";
 
 type SpotTotalityProps = {
   // The selected eclipse; null until the eclipse list arrives, or when it can't be fetched
@@ -50,7 +50,12 @@ export function SpotTotality({ date, point }: SpotTotalityProps) {
         Totality
       </h3>
       {totality ? (
-        <p className="spot-figure">{formatDuration(totality.durationSeconds)}</p>
+        <>
+          <p className="spot-figure">{formatDuration(totality.durationSeconds)}</p>
+          <p className="spot-line">
+            From {formatUtcTime(totality.start)} to {formatUtcTime(totality.end)} UTC
+          </p>
+        </>
       ) : (
         <p className="spot-line spot-muted">{note}</p>
       )}

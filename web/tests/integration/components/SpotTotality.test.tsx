@@ -60,6 +60,12 @@ describe("SpotTotality", () => {
     await waitFor(() => expect(section.textContent).toContain("1m 20s"));
   });
 
+  it("shows when totality starts and ends at the point, in UTC", async () => {
+    mockApi(found(TOTALITY));
+    const section = show();
+    await waitFor(() => expect(section.textContent).toContain("From 08:47:15 to 08:48:35 UTC"));
+  });
+
   it("says there's no totality outside the path", async () => {
     mockApi(found(null));
     const section = show();
