@@ -1,14 +1,23 @@
 import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { FastifyInstance } from "fastify";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { parseNasaPath, type LatLon } from "../../../../src/engine/eclipse/nasaPath.js";
 import { buildApp } from "../../../../src/server/app.js";
 import { acrossLimit } from "../../../helpers/geo.js";
-import { EDGE_POINT_QUERIES, INVALID_POINT_QUERIES } from "../../../helpers/server.js";
+import {
+  dataDirWithout,
+  EDGE_POINT_QUERIES,
+  INVALID_POINT_QUERIES,
+} from "../../../helpers/server.js";
 
 type Totality = {
   start: string;
   end: string;
   durationSeconds: number;
+  longestSeconds: number;
+  shareOfLongest: number;
   sunAltitude: number;
 } | null;
 
@@ -17,6 +26,9 @@ const NASA_2027 = parseNasaPath(
   readFileSync(new URL("../../../../data/nasa-paths/2027-08-02.txt", import.meta.url), "utf8"),
 );
 const ROW_TIME = "08:48";
+// That row as NASA writes it
+const ROW_TEXT =
+  " 08:48   36 46.8N 005 19.2W  34 39.3N 004 45.0W  35 43.1N 005 00.6W  1.072  39  95  237  04m53.8s";
 const LIMIT_TIME = Date.parse(`2027-08-02T${ROW_TIME}:00Z`);
 
 // Shared by every test that reads the real data dir
@@ -33,8 +45,20 @@ function pastNorthernLimit(km: number): LatLon {
   return acrossLimit(row.central, row.north, km, before.north, after.north);
 }
 
-async function totality(date: string, { lat, lon }: LatLon) {
-  const res = await app.inject({
+// An app on a copy of the committed data without the named file, plus the given files by name with
+// their contents, closed when the test ends
+async function appWithout(name: string, files: Record<string, string> = {}) {
+  const dataDir = await dataDirWithout(name);
+  await Promise.all(
+    Object.entries(files).map(([file, contents]) => writeFile(join(dataDir, file), contents)),
+  );
+  const changed = buildApp({ dataDir });
+  onTestFinished(() => changed.close());
+  return changed;
+}
+
+async function totality(date: string, { lat, lon }: LatLon, from: FastifyInstance = app) {
+  const res = await from.inject({
     method: "GET",
     url: `/eclipses/${date}/totality?lat=${lat}&lon=${lon}`,
   });
@@ -67,6 +91,15 @@ describe("GET /eclipses/:date/totality", () => {
     expect(res.statusCode).toBe(404);
   });
 
+  it("answers 404 for an eclipse the engine knows but with no data", async () => {
+    const withoutData = await appWithout("isolines/2027-08-02.geojson");
+    const res = await withoutData.inject({
+      method: "GET",
+      url: "/eclipses/2027-08-02/totality?lat=1&lon=1",
+    });
+    expect(res.statusCode).toBe(404);
+  });
+
   it("answers no totality outside the path, in London", async () => {
     expect(await totality("2027-08-02", { lat: 51.507, lon: -0.128 })).toBeNull();
   });
@@ -83,6 +116,26 @@ describe("GET /eclipses/:date/totality", () => {
     expect(answer.end).toMatch(/^2027-08-02T\d\d:\d\d:\d\d\.000Z$/);
     expect(answer.durationSeconds).toBe(toTenth(answer.durationSeconds));
     expect(answer.sunAltitude).toBe(toTenth(answer.sunAltitude));
+    expect(answer.shareOfLongest).toBe(Math.round(answer.shareOfLongest * 1000) / 1000);
+  });
+
+  it("answers the share of the eclipse's longest totality, with the longest", async () => {
+    const answer = await totality("2027-08-02", pastNorthernLimit(-5));
+    if (!answer) throw new Error("No totality");
+    expect(answer.longestSeconds).toBe(383.2);
+    expect(answer.shareOfLongest).toBeCloseTo(answer.durationSeconds / 383.2, 3);
+  });
+
+  // NASA's longest is on its 2-minute rows, so a point between them could last a little longer
+  it("answers a share of at most 1, for a point lasting longer than NASA's longest", async () => {
+    const shortLongest = await appWithout("nasa-paths/2027-08-02.txt", {
+      "nasa-paths/2027-08-02.txt": `# ΔT = 71.7 s\n${ROW_TEXT.replace("04m53.8s", "01m00.0s")}`,
+    });
+    const central = NASA_2027.rows.find((row) => row.time === ROW_TIME)?.central;
+    if (!central) throw new Error(`No ${ROW_TIME} row`);
+    const answer = await totality("2027-08-02", central, shortLongest);
+    expect(answer?.longestSeconds).toBe(60);
+    expect(answer?.shareOfLongest).toBe(1);
   });
 
   // Smoke test on NASA's 2027 table: at the limit, totality lasts an instant at the row's time

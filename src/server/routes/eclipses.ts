@@ -1,5 +1,5 @@
-// Routes for the eclipses we have data for: their isolines, loaded at boot, and totality at a
-// point, worked out by the engine on request
+// Routes for the eclipses we have data for: their isolines and longest totality, loaded at boot,
+// and totality at a point, worked out by the engine on request
 
 import type { FastifyPluginAsync } from "fastify";
 import type { BesselianElements } from "../../engine/eclipse/besselian.js";
@@ -20,8 +20,15 @@ function utcTime(date: string, hours: number) {
 }
 
 // When totality starts and ends at the point, at sea level, how long it lasts to 0.1 s as NASA
-// gives it, and the Sun's altitude at mid-eclipse to 0.1°; null outside the path
-function totalityAt(date: string, elements: BesselianElements, lat: number, lon: number) {
+// gives it, its share of the eclipse's longest, and the Sun's altitude at mid-eclipse to 0.1°;
+// null outside the path
+function totalityAt(
+  date: string,
+  elements: BesselianElements,
+  longestSeconds: number,
+  lat: number,
+  lon: number,
+) {
   const { type, c2, c3, durationSeconds, sunAltitude } = localCircumstances(elements, {
     latitude: lat,
     longitude: lon,
@@ -32,6 +39,10 @@ function totalityAt(date: string, elements: BesselianElements, lat: number, lon:
     start: utcTime(date, c2),
     end: utcTime(date, c3),
     durationSeconds: Math.round(durationSeconds * 10) / 10,
+    longestSeconds,
+    // At most 1: the longest is NASA's, on its 2-minute rows, so a point between them could last a
+    // fraction of a second longer
+    shareOfLongest: Math.min(1, Math.round((durationSeconds / longestSeconds) * 1000) / 1000),
     sunAltitude: Math.round(sunAltitude * 10) / 10,
   };
 }
@@ -67,10 +78,11 @@ export const eclipses: FastifyPluginAsync = async (app) => {
       const { lat, lon } = request.query;
       checkFinitePoint(lat, lon);
       const elements = elementsByDate[date];
-      if (!elements) {
+      const longest = app.data.longestTotality.get(date);
+      if (!elements || longest === undefined) {
         throw Object.assign(new Error(`No eclipse on ${date}`), { statusCode: 404 });
       }
-      return { totality: totalityAt(date, elements, lat, lon) };
+      return { totality: totalityAt(date, elements, longest, lat, lon) };
     },
   );
 };
