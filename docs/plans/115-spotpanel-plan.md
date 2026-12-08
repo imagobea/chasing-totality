@@ -7,7 +7,8 @@ Clicking the map opens SpotPanel, which says what the clicked point offers for t
 ## Shared decisions
 
 - **One panel per point:** a new click replaces the panel and its data; close or Escape clears it.
-- **Endpoint shape:** whether each section gets its own endpoint or one endpoint returns everything for a spot is settled later.
+- **Endpoint shape:** ~~whether each section gets its own endpoint or one endpoint returns everything for a spot is settled later~~ each section that needs the API gets its own endpoint, so a slow or failing source never holds up another.
+- **Eclipse change:** picking another eclipse closes the panel (hence removes the marker), and cancels its requests.
 - **States:** each section shows loading, its data, no data (`—` or a short note), and unavailable when its source fails. The panel never collapses while loading.
 - **Sources:** each section names its source and how fresh it is, linked, in the legend's style.
 
@@ -86,3 +87,35 @@ Clicking the map opens SpotPanel, which says what the clicked point offers for t
 - **Level:** the first pass listed the UK's own statuses beside the legend's hatch, which brought back the split 082 had merged and used two vocabularies for one place. The panel now rates our states instead: OK, CAUTION or AVOID, with a dot whose colour repeats the word. Each line speaks of leisure travel, since that's what both UK levels advise against; "against travel" alone would overstate "all but essential".
 - **Update date not checked at boot:** the server checks each place's state and shape, not the UK page fields the panel reads. The script fails if a page lacks its country or change note, but a page without its update date would be written without it, and the panel would fail on that place. Accepted as is.
 - **Coastal towns and Ceuta/Melilla:** the 1:50m shapes miss some coastal towns by up to about 5 km, which then get "No advisory data", and put Ceuta and Melilla inside Morocco. Accepted for now; the switch to 1:10m shapes is #125.
+
+## Totality (#118)
+
+### Decisions
+
+- **Source:** the engine, run by the API for the clicked point and the selected eclipse. No new data file.
+- **Longest totality:** each eclipse's, the longest on NASA's path table (6m 23.2s for 2027), read and checked at boot with the other data.
+- **Shown:** duration as the panel's largest number, a bar with its share of the eclipse's longest and the caption `NN% OF MAX (6m 23s)`, totality start and end in UTC, and the Sun's altitude at mid-eclipse. Styling is a first pass.
+- **Past eclipses:** shown, unlike the advisory.
+- **Validation:** as the header's, else 422; an eclipse with no data is 404.
+- **Left out:** the eclipse's type, since the app covers total eclipses only; eclipse start and end, which have their own issue.
+
+### Edge cases
+
+- **Outside the path:** "No totality here".
+- **Sun below the horizon:** not handled yet, so near the ends of the path a duration may show that can't be seen.
+- **Loading or unavailable:** the shared states.
+
+### Commits
+
+1. This plan.
+2. Endpoint: totality start, end and duration at the spot (none outside the path). Tests: validation, an eclipse with no data, in the path, outside it, a smoke test on two points by NASA's northern limit in S Spain for 2027, one just inside and one just outside.
+3. Endpoint: the Sun's altitude.
+4. Each eclipse's longest totality, read at boot. Tests: 2027's is 6m 23.2s; a missing or broken table stops the boot.
+5. Endpoint: the share of the longest, based on previous commit.
+6. Picking another eclipse closes the panel. Tests through the app: the panel and the marker go, and a request in flight is cancelled.
+7. The totality section, between the header and the advisory: duration data only, loading and unavailable. Tests through the panel and the app: in the path, outside it, loading, unavailable, a past eclipse, a new click.
+8. Section: totality start and end.
+9. Section: the Sun's altitude.
+10. Section: the bar and caption.
+
+### Deviations and findings
