@@ -86,6 +86,20 @@ const PLACES: Record<string, unknown> = {
   "0.5,1.5": null,
 };
 
+// What the API answers for totality at each point clicked, the same for every eclipse
+const TOTALITY: Record<string, unknown> = {
+  "36.778,-6.352": {
+    start: "2027-08-02T08:47:15.000Z",
+    end: "2027-08-02T08:48:35.000Z",
+    durationSeconds: 79.9,
+    longestSeconds: 383.2,
+    shareOfLongest: 0.209,
+    sunAltitude: 38.4,
+  },
+  "36.5,-8.5": null,
+  "0.5,1.5": null,
+};
+
 const ISOLINES_URL = /^\/api\/eclipses\/(.+)\/isolines$/;
 const TOTALITY_URL = /^\/api\/eclipses\/(.+)\/totality\?lat=(.+)&lon=(.+)$/;
 const PLACE_URL = /^\/api\/place\?lat=(.+)&lon=(.+)$/;
@@ -100,20 +114,6 @@ function ok(body: unknown) {
 function eclipseList(...dates: string[]) {
   return ok(dates.map((date) => ({ date, bbox: BBOXES[date] ?? OTHER_BBOX })));
 }
-
-// What the API answers for totality at each point clicked, the same for every eclipse
-const TOTALITY: Record<string, unknown> = {
-  "36.778,-6.352": {
-    start: "2027-08-02T08:47:15.000Z",
-    end: "2027-08-02T08:48:35.000Z",
-    durationSeconds: 79.9,
-    longestSeconds: 383.2,
-    shareOfLongest: 0.209,
-    sunAltitude: 38.4,
-  },
-  "36.5,-8.5": null,
-  "0.5,1.5": null,
-};
 
 // The given body, or not found when there is none, as the API answers
 function okOrNotFound(body: unknown) {
