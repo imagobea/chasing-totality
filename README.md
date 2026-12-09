@@ -101,10 +101,12 @@ In Claude Code, run `/add-eclipse <date>` for any total eclipse from 1901 to 210
 
 The app calls the API through `/api`; locally it's also on http://localhost:3000. Responses are JSON or GeoJSON.
 
-| Endpoint                                   | Returns                                                                                 |
-| ------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `GET /health`                              | `{"status":"ok"}`                                                                       |
-| `GET /eclipses`                            | The eclipses with data, each with its date and the bbox around its path                 |
-| `GET /eclipses/:date/isolines`             | The eclipse's isolines and path of totality; 404 if there's no data, 422 for a bad date |
-| `GET /airports?bbox=west,south,east,north` | Airports with their source; the optional bbox keeps those inside it, 422 if invalid     |
-| `GET /advisories`                          | Every country or territory's UK travel advisory and shape, with sources                 |
+| Endpoint                                   | Returns                                                                                                                                                                          |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                              | `{"status":"ok"}`                                                                                                                                                                |
+| `GET /eclipses`                            | The eclipses with data, each with its date and the bbox around its path                                                                                                          |
+| `GET /eclipses/:date/isolines`             | The eclipse's isolines and path of totality; 404 if there's no data, 422 for a bad date                                                                                          |
+| `GET /eclipses/:date/totality?lat&lon`     | Totality at the point: start, end, duration, share of the eclipse's longest and the Sun's altitude; `null` outside the path, 404 if there's no data, 422 for a bad date or point |
+| `GET /airports?bbox=west,south,east,north` | Airports with their source; the optional bbox keeps those inside it, 422 if invalid                                                                                              |
+| `GET /advisories`                          | Every country or territory's UK travel advisory and shape, with sources                                                                                                          |
+| `GET /place?lat&lon`                       | The place at the point from OpenStreetMap's Nominatim, with its source; `null` where there's none, 422 for a bad point, 502/504 if Nominatim fails                               |
