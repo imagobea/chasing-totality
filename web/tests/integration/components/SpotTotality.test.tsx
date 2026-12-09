@@ -63,7 +63,7 @@ describe("SpotTotality", () => {
   it("shows its share of the eclipse's longest totality as a bar and a caption", async () => {
     mockApi(found(TOTALITY));
     const section = show();
-    await waitFor(() => expect(section.textContent).toContain("21% of max (6m 23s)"));
+    await waitFor(() => expect(section.textContent).toContain("21% OF MAX (6m 23s)"));
     const bar = within(section).getByRole("meter", {
       name: "Share of the eclipse's longest totality",
     });

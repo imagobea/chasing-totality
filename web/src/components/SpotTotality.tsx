@@ -66,7 +66,7 @@ export function SpotTotality({ date, point }: SpotTotalityProps) {
             <div className="spot-bar-fill" style={{ width: `${percent}%` }} />
           </div>
           <p className="spot-caption">
-            {percent}% of max ({formatDuration(totality.longestSeconds)})
+            {percent}% OF MAX ({formatDuration(totality.longestSeconds)})
           </p>
           <p className="spot-line">
             From {formatUtcTime(totality.start)} to {formatUtcTime(totality.end)} UTC
