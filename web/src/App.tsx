@@ -6,6 +6,7 @@ import { AppHeader } from "./components/AppHeader.js";
 import { LayersPanel } from "./components/LayersPanel.js";
 import { SpotAdvisory } from "./components/SpotAdvisory.js";
 import { SpotPanel } from "./components/SpotPanel.js";
+import { SpotTotality } from "./components/SpotTotality.js";
 import { StatusBar } from "./components/StatusBar.js";
 import { EclipseMap } from "./map/EclipseMap.js";
 import { createMapStatusStore } from "./map/mapStatus.js";
@@ -124,9 +125,16 @@ export function App() {
 
   const dates = eclipses.map(({ date }) => date);
 
+  // Another eclipse closes the spot panel, cancelling its requests, since its data was for the
+  // previous one
+  function changeDate(next: string) {
+    setDate(next);
+    setSpot(null);
+  }
+
   return (
     <div className="app">
-      <AppHeader dates={dates} date={date} onDateChange={setDate} />
+      <AppHeader dates={dates} date={date} onDateChange={changeDate} />
       <main className="map-stage">
         <EclipseMap
           bbox={bbox}
@@ -146,6 +154,7 @@ export function App() {
         {/* Keyed by the click, so each one starts the panel afresh */}
         {spot && (
           <SpotPanel key={clicks} point={spot} onClose={() => setSpot(null)}>
+            <SpotTotality date={date} point={spot} />
             <SpotAdvisory
               point={spot}
               advisories={advisories}

@@ -19,6 +19,8 @@ describe("buildApp", () => {
     ["eclipse data folder", "isolines"],
     ["airports file", "airports.geojson"],
     ["advisories file", "advisories.geojson"],
+    ["NASA path tables folder", "nasa-paths"],
+    ["NASA path table for an eclipse with isolines", "nasa-paths/2027-08-02.txt"],
   ])("doesn't get ready when the %s is missing", async (_, name) => {
     const dataDir = await dataDirWithout(name);
     const app = buildApp({ dataDir });

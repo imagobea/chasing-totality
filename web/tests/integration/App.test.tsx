@@ -86,7 +86,22 @@ const PLACES: Record<string, unknown> = {
   "0.5,1.5": null,
 };
 
+// What the API answers for totality at each point clicked, the same for every eclipse
+const TOTALITY: Record<string, unknown> = {
+  "36.778,-6.352": {
+    start: "2027-08-02T08:47:15.000Z",
+    end: "2027-08-02T08:48:35.000Z",
+    durationSeconds: 79.9,
+    longestSeconds: 383.2,
+    shareOfLongest: 0.209,
+    sunAltitude: 38.4,
+  },
+  "36.5,-8.5": null,
+  "0.5,1.5": null,
+};
+
 const ISOLINES_URL = /^\/api\/eclipses\/(.+)\/isolines$/;
+const TOTALITY_URL = /^\/api\/eclipses\/(.+)\/totality\?lat=(.+)&lon=(.+)$/;
 const PLACE_URL = /^\/api\/place\?lat=(.+)&lon=(.+)$/;
 const AIRPORTS_URL = /^\/api\/airports\?bbox=(.+)$/;
 
@@ -116,9 +131,9 @@ function pendingUntilAborted(signal: AbortSignal) {
 }
 
 // Answers /api/eclipses with the given handler, each date's isolines, each bbox's airports, the
-// advisories and each point's place with the given handlers or ISOLINES, AIRPORTS, ADVISORIES and
-// PLACES, and the health check with ok. Every handler but the eclipses' also gets the request's
-// signal.
+// advisories, each point's place and each eclipse's totality at a point with the given handlers or
+// ISOLINES, AIRPORTS, ADVISORIES, PLACES and TOTALITY, and the health check with ok. Every handler
+// but the eclipses' also gets the request's signal.
 function mockApi(
   eclipses: () => Promise<unknown>,
   {
@@ -126,11 +141,13 @@ function mockApi(
     airports = async (bbox) => okOrNotFound(AIRPORTS[bbox]),
     advisories = async () => ok(ADVISORIES),
     place = async (point) => placeAt(point),
+    totality = async (_date, point) => ok({ totality: TOTALITY[point] }),
   }: {
     isolines?: (date: string, signal: AbortSignal) => Promise<unknown>;
     airports?: (bbox: string, signal: AbortSignal) => Promise<unknown>;
     advisories?: (signal: AbortSignal) => Promise<unknown>;
     place?: (point: string, signal: AbortSignal) => Promise<unknown>;
+    totality?: (date: string, point: string, signal: AbortSignal) => Promise<unknown>;
   } = {},
 ) {
   vi.stubGlobal(
@@ -140,6 +157,8 @@ function mockApi(
       if (url === "/api/advisories") return advisories(init!.signal!);
       const point = PLACE_URL.exec(url);
       if (point) return place(`${point[1]},${point[2]}`, init!.signal!);
+      const spot = TOTALITY_URL.exec(url);
+      if (spot) return totality(spot[1]!, `${spot[2]},${spot[3]}`, init!.signal!);
       const date = ISOLINES_URL.exec(url)?.[1];
       if (date) return isolines(date, init!.signal!);
       const bbox = AIRPORTS_URL.exec(url)?.[1];
@@ -199,6 +218,11 @@ function mapMarked() {
 
 function spotPanel() {
   return screen.queryByRole("complementary", { name: "Spot" });
+}
+
+// The spot panel's totality section
+function spotTotality() {
+  return within(spotPanel()!).getByRole("region", { name: "Totality" });
 }
 
 // The spot panel's travel advisory section
@@ -623,6 +647,83 @@ describe("App", () => {
     expect(mapMarked()).toBe("");
   });
 
+  it("closes the spot panel and clears the mark when another eclipse is picked, cancelling its lookup", async () => {
+    mockApi(async () => eclipseList("2027-08-02", "2028-07-22"), {
+      place: (_point, signal) => pendingUntilAborted(signal),
+    });
+    render(<App />);
+    await waitFor(() => expect(picker().value).toBe("2027-08-02"));
+    fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
+    fireEvent.change(picker(), { target: { value: "2028-07-22" } });
+    expect(spotPanel()).toBeNull();
+    expect(mapMarked()).toBe("");
+    expect(signalOf("/api/place?lat=36.778&lon=-6.352")?.aborted).toBe(true);
+  });
+
+  it("shows totality at the clicked point for the selected eclipse, between the place and the advice", async () => {
+    mockApi(async () => eclipseList("2027-08-02"));
+    render(<App />);
+    await waitFor(() => expect(picker().value).toBe("2027-08-02"));
+    fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
+    await waitFor(() => expect(spotTotality().textContent).toContain("1m 20s"));
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/eclipses/2027-08-02/totality?lat=36.778&lon=-6.352",
+      expect.anything(),
+    );
+    const sections = within(spotPanel()!).getAllByRole("region");
+    expect(sections.map((section) => section.getAttribute("aria-labelledby"))).toEqual([
+      "spot-totality",
+      "spot-advisory",
+    ]);
+  });
+
+  it("says there's no totality at a point outside the path", async () => {
+    mockApi(async () => eclipseList("2027-08-02"));
+    render(<App />);
+    await waitFor(() => expect(picker().value).toBe("2027-08-02"));
+    fireEvent.click(screen.getByRole("button", { name: "Click the sea" }));
+    await waitFor(() => expect(spotTotality().textContent).toContain("No totality here"));
+  });
+
+  it("says totality is unavailable when it can't be fetched", async () => {
+    mockApi(async () => eclipseList("2027-08-02"), {
+      totality: async () => ({ ok: false, status: 500 }),
+    });
+    render(<App />);
+    await waitFor(() => expect(picker().value).toBe("2027-08-02"));
+    fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
+    await waitFor(() => expect(spotTotality().textContent).toContain("Totality unavailable"));
+  });
+
+  it("shows totality for a past eclipse", async () => {
+    mockApi(async () => eclipseList("2026-08-12", "2027-08-02"));
+    render(<App />);
+    await waitFor(() => expect(picker().value).toBe("2027-08-02"));
+    fireEvent.change(picker(), { target: { value: "2026-08-12" } });
+    fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
+    await waitFor(() => expect(spotTotality().textContent).toContain("1m 20s"));
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/eclipses/2026-08-12/totality?lat=36.778&lon=-6.352",
+      expect.anything(),
+    );
+  });
+
+  it("looks totality up afresh for a new click, cancelling the previous lookup", async () => {
+    mockApi(async () => eclipseList("2027-08-02"), {
+      totality: (_date, point, signal) =>
+        point === "36.5,-8.5"
+          ? pendingUntilAborted(signal)
+          : Promise.resolve(ok({ totality: TOTALITY[point] })),
+    });
+    render(<App />);
+    await waitFor(() => expect(picker().value).toBe("2027-08-02"));
+    fireEvent.click(screen.getByRole("button", { name: "Click the sea" }));
+    expect(spotTotality().textContent).toContain("Looking up…");
+    fireEvent.click(screen.getByRole("button", { name: "Click Sanlúcar" }));
+    expect(signalOf("/api/eclipses/2027-08-02/totality?lat=36.5&lon=-8.5")?.aborted).toBe(true);
+    await waitFor(() => expect(spotTotality().textContent).toContain("1m 20s"));
+  });
+
   it("shows the UK advice for the clicked point in the spot panel once the advisories arrive", async () => {
     let answer: (response: unknown) => void = () => {};
     mockApi(async () => eclipseList("2027-08-02"), {
@@ -653,9 +754,8 @@ describe("App", () => {
     });
     render(<App />);
     await waitFor(() => expect(mapAdvisories()).toBe("whole,parts,none"));
-    fireEvent.click(screen.getByRole("button", { name: "Click Place 1" }));
-    expect(spotAdvisory().textContent).toContain("UK advice for Place 1");
     fireEvent.change(picker(), { target: { value: "2026-08-12" } });
+    fireEvent.click(screen.getByRole("button", { name: "Click Place 1" }));
     expect(spotAdvisory().textContent).toContain(
       "Travel advisories aren’t shown for past eclipses.",
     );

@@ -1,5 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { parseNasaPath } from "../engine/eclipse/nasaPath.js";
 
 // The airports snapshot, as far as the server reads it; properties are passed through as is
 export type AirportsSnapshot = {
@@ -68,16 +69,20 @@ async function listDir(dir: string): Promise<string[]> {
   }
 }
 
-// Read a file and parse it as JSON, or throw a DataError if it fails
-async function readJson(file: string): Promise<{ bytes: Buffer; json: unknown }> {
-  let bytes: Buffer;
+// Read a file, or throw a DataError if it fails
+async function readBytes(file: string): Promise<Buffer> {
   try {
-    bytes = await readFile(file);
+    return await readFile(file);
   } catch (error) {
     throw new DataError(file, `cannot read (${(error as NodeJS.ErrnoException).code})`, {
       cause: error,
     });
   }
+}
+
+// Read a file and parse it as JSON, or throw a DataError if it fails
+async function readJson(file: string): Promise<{ bytes: Buffer; json: unknown }> {
+  const bytes = await readBytes(file);
   try {
     return { bytes, json: JSON.parse(bytes.toString("utf8")) };
   } catch (error) {
@@ -231,4 +236,31 @@ export async function loadAdvisories(advisoriesFile: string): Promise<Buffer> {
   const { bytes, json } = await readJson(advisoriesFile);
   checkAdvisories(json, advisoriesFile);
   return bytes;
+}
+
+// Each eclipse's longest totality in seconds, the longest on NASA's path table, keyed by date. Read
+// for the given eclipses only, from <date>.txt in the folder.
+export async function loadLongestTotality(
+  nasaPathsDir: string,
+  dates: Iterable<string>,
+): Promise<Map<string, number>> {
+  // Listed first, so a missing folder is named as such rather than its first table
+  await listDir(nasaPathsDir);
+
+  const longest = new Map<string, number>();
+  for (const date of dates) {
+    const file = join(nasaPathsDir, `${date}.txt`);
+    const text = (await readBytes(file)).toString("utf8");
+    let durations: number[];
+    try {
+      durations = parseNasaPath(text).rows.map((row) => row.durationSeconds);
+    } catch (error) {
+      throw new DataError(file, `invalid NASA path table (${(error as Error).message})`, {
+        cause: error,
+      });
+    }
+    if (durations.length === 0) throw new DataError(file, "no rows in the NASA path table");
+    longest.set(date, Math.max(...durations));
+  }
+  return longest;
 }

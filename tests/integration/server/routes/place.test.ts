@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildApp } from "../../../../src/server/app.js";
 import { hangingFetch, jsonResponse, stubFetch } from "../../../helpers/fetch.js";
+import { EDGE_POINT_QUERIES, INVALID_POINT_QUERIES } from "../../../helpers/server.js";
 
 const SOURCE = {
   name: "© OpenStreetMap contributors",
@@ -18,31 +19,17 @@ afterAll(() => app.close());
 describe("GET /place", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it.each([
-    ["no lon", "lat=10"],
-    ["no lat", "lon=10"],
-    ["a word", "lat=north&lon=10"],
-    ["an empty lat", "lat=&lon=10"],
-    ["a lat past 90", "lat=90.1&lon=10"],
-    ["a lat past -90", "lat=-90.1&lon=10"],
-    ["a lon past 180", "lat=10&lon=180.1"],
-    ["a lon past -180", "lat=10&lon=-180.1"],
-    ["Infinity", "lat=Infinity&lon=10"],
-    ["-Infinity", "lat=10&lon=-Infinity"],
-    ["a number too big for a double", "lat=1e400&lon=10"],
-    ["NaN", "lat=NaN&lon=10"],
-    ["two lats", "lat=1&lat=2&lon=10"],
-  ])("answers 422 for %s, without asking Nominatim", async (_label, query) => {
-    stubFetch(() => jsonResponse({}));
-    const res = await app.inject({ method: "GET", url: `/place?${query}` });
-    expect(res.statusCode).toBe(422);
-    expect(fetch).not.toHaveBeenCalled();
-  });
+  it.each(INVALID_POINT_QUERIES)(
+    "answers 422 for %s, without asking Nominatim",
+    async (_label, query) => {
+      stubFetch(() => jsonResponse({}));
+      const res = await app.inject({ method: "GET", url: `/place?${query}` });
+      expect(res.statusCode).toBe(422);
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
 
-  it.each([
-    ["the poles and antimeridian", "lat=90&lon=-180"],
-    ["the other pole and side", "lat=-90&lon=180"],
-  ])("accepts %s", async (_label, query) => {
+  it.each(EDGE_POINT_QUERIES)("accepts %s", async (_label, query) => {
     stubFetch(() => jsonResponse({ error: "Unable to geocode" }));
     const res = await app.inject({ method: "GET", url: `/place?${query}` });
     expect(res.statusCode).toBe(200);

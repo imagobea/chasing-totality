@@ -1,4 +1,4 @@
-// How the UI writes dates, countdowns and positions on the map
+// How the UI writes dates, times, durations, countdowns and positions on the map
 
 export type Coordinates = { lng: number; lat: number };
 
@@ -21,6 +21,18 @@ function localDayMs(now: Date): number {
 export function formatDate(date: string): string {
   const [year, month, day] = date.split("-");
   return `${day} ${MONTHS[Number(month) - 1]} ${year}`;
+}
+
+// 79.9 → "1m 20s", to the whole second, the one way the UI writes a duration
+export function formatDuration(seconds: number): string {
+  const whole = Math.round(seconds);
+  return `${Math.floor(whole / 60)}m ${String(whole % 60).padStart(2, "0")}s`;
+}
+
+// "2027-08-02T08:47:15.000Z" → "08:47:15", the time of day in UTC, read from the string so the
+// browser's time zone can't shift it
+export function formatUtcTime(isoTime: string): string {
+  return isoTime.slice(11, 19);
 }
 
 // Whole days from now's local calendar day to the eclipse date, 0 once it's here or past
